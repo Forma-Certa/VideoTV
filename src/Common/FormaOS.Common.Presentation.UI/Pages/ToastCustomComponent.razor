@@ -1,0 +1,36 @@
+@using FormaOS.Common.Presentation.UI.Toast
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.Spinner
+@using System.Collections.ObjectModel;
+
+<div class="col-lg-12 control-section toast-default-section">
+    <SfToast    ID="Toast_edicao"
+             @ref="Toast"
+                Title="@ToastBuilder.ToastHeader"
+                Content="@ToastBuilder.ToastContent"
+                Timeout="@ToastTimeout"
+                NewestOnTop="true"
+                Icon="@ToastBuilder.ToastIcon"
+                CssClass="@ToastBuilder.ToastBGColor">
+        <ToastPosition X="Right" Y="Bottom"></ToastPosition>
+        <ToastAnimationSettings>
+            <ToastShowAnimationSettings Effect="ToastEffect.SlideRightIn"></ToastShowAnimationSettings>
+            <ToastHideAnimationSettings Effect="ToastEffect.SlideRightOut"></ToastHideAnimationSettings>
+        </ToastAnimationSettings>
+    </SfToast>
+</div>
+
+@code{
+
+    public SfToast Toast { get; set; } = new();
+
+    [Parameter]
+    public ToastBuilderModel ToastBuilder { get; set; } = new("", "", "", "");
+
+    [Parameter]
+    public int ToastTimeout { get; set; } = 5000;
+}

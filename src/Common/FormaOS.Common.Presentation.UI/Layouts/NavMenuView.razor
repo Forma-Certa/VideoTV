@@ -1,0 +1,95 @@
+﻿@using Blazing.Mvvm.Components.Routing
+@using FormaOS.Common.Presentation.UI.Components
+@using FormaOS.Common.Presentation.UI.Services
+@inject IJSRuntime JS
+@inject GenericPluginProvider<INavigationService> PluginProvider
+<PermissionView>
+    <SfSidebar ID="Sidebar" Width="300px" DockSize="65px" EnableDock="true" @bind-IsOpen="SidebarToggle" Type="SidebarType.Push" aria-label="main navigation menu" role="complementary">
+        <div class="sidebar px-1" style="position:fixed;z-index:1200">
+            <div class="topnav navbar navbar-dark">
+                <button class="navbar-toggler" @onclick="ToggleDrawer" />
+                <span class="e-avatar e-avatar-circle e-avatar-small">
+                    <img src="" alt="profile picture" />
+                </span>
+            </div>
+            <div class="flex items-center p-4">
+                
+                <div class="ml-3">
+                    <div class="text-base font-medium leading-normal text-gray-900 dark:text-white">@context.User.Identity!.Name</div>
+                </div>
+            </div>
+
+            <hr class="border-gray-200 dark:border-gray-700 m-4" />
+            @if (_navigationItems == null)
+            {
+                <p><em>Loading...</em></p>
+            }
+            else if (_navigationItems.Count < 1)
+            {
+                <p>
+                    <em>
+                        Nenhum Modulo Encontrado!
+                    </em>
+                </p>
+            }
+            else
+            {
+                foreach (var item in _navigationItems)
+                {
+
+
+                    <div @onmouseover="MouseIn" @onmouseout="MouseOut">
+                        <NavModulo Item="@item"></NavModulo>
+                    </div>
+                }
+
+            }
+        </div>
+    </SfSidebar>
+</PermissionView>
+
+@code
+{
+   
+    private IReadOnlyList<INavigationItem> _navigationItems = [];
+
+    private bool SidebarToggle = false;
+    private bool SidebarToggleFixed = false;
+
+
+    private void ToggleDrawer()
+    {
+        SidebarToggle = !SidebarToggle;
+        SidebarToggleFixed = !SidebarToggleFixed;
+    }
+    protected override async Task OnInitializedAsync()
+    {
+        var plugins = PluginProvider.GetPlugins();
+
+        List<INavigationItem> itens = [];
+        foreach (var plugin in plugins)
+        {
+            var itemsFromPlugin = await plugin.GetNavigationItemsAsync();
+            itens.AddRange(itemsFromPlugin);
+        }
+        _navigationItems = itens;
+    }
+
+    public async Task MouseIn(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
+    {
+        var isSidebar = await JS.InvokeAsync<bool>("isSidebar", args.ClientX, args.ClientY);
+        if (!SidebarToggle && isSidebar)
+        {
+            SidebarToggle = true;
+        }
+    }
+    public async Task MouseOut(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
+    {
+        var isSidebar = await JS.InvokeAsync<bool>("isSidebar", args.ClientX, args.ClientY);
+        if (SidebarToggle && !isSidebar && !SidebarToggleFixed)
+        {
+                SidebarToggle = false;
+            
+        }
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "Docker Compose": {
+      "commandName": "DockerCompose",
+      "commandVersion": "1.0",
+      "serviceActions": {
+        "videotv.api": "StartDebugging",
+        "videotv.database": "StartWithoutDebugging",
+        "videotv.web": "StartWithoutDebugging"
+      }
+    }
+  }
+}

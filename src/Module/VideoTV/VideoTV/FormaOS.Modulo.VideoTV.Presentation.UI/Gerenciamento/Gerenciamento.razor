@@ -1,0 +1,501 @@
+﻿@page "/gerenciamentoVideo"
+
+@using System.IO
+@using FormaOS.Common.Presentation.UI.Pages
+@using FormaOS.Modulo.VideoTV.Application.Share
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components;
+@using Microsoft.JSInterop
+@using Syncfusion.Blazor.Navigations
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Inputs
+@using Microsoft.AspNetCore.SignalR.Client
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@using Syncfusion.Blazor.Cards
+@using Syncfusion.Blazor.Popups
+@using System.Linq
+@using System.Collections.Generic
+@using System.Text.Json
+
+@attribute [ViewModelKey(nameof(GerenciamentoViewModel))]
+@inherits MvvmComponentBase<GerenciamentoViewModel>
+
+<PageTitle>Gerenciamento de Vídeos e Grupos</PageTitle>
+
+<div class="pa-4 mb-4 d-flex align-center"
+	 style="background: linear-gradient(135deg, #FF5722, #FF5722); color: white; height:30px;">
+	<div Typo="Typo.h4" Class="text-white flex-grow-1" style="font-family: 'Century Gothic', sans-serif;">
+		Gerenciamento de Exibição por Grupo
+	</div>
+</div>
+
+<SfUploader AllowedExtensions=".mp4" AutoUpload="true" MaxFileSize="104857600">
+	<UploaderEvents ValueChange="@OnChange"></UploaderEvents>
+</SfUploader>
+
+<br />
+
+<div class="group-creation-section">
+	<label>Nome Grupo:</label>
+	<SfTextBox @bind-Value="ViewModel.NovoGrupo" Placeholder="Nome do grupo" InputAttributes="@(new Dictionary<string, object>() { { "style", "text-transform: lowercase;" } })"></SfTextBox>
+	<SfButton OnClick="async () => { await AdicionarGrupo();}">Adicionar Grupo</SfButton>
+</div>
+
+@if (ViewModel.Grupos.Any())
+{
+	<h4 style="text-align:center; font-family: 'Century Gothic', sans-serif; margin-top: 20px;">Grupos Ativos</h4>
+	<div class="active-groups-container">
+		@foreach (var group in ViewModel.Grupos)
+		{
+			<SfCard CssClass="group-card">
+				<CardImage>
+					@if (group.Video is not null && Math.Abs(group.Video.Data.Subtract(DateTime.Now).Days) <= 1)
+					{
+						<span class="e-badge e-badge-info" style="position: fixed;">New</span>
+					}
+					@if (!string.IsNullOrEmpty(group.Video?.FileName))
+					{
+						<div class="tv-frame">
+							<video class="card-thumbnail" loop autoplay muted playsinline style="width: 100%; height: 100%;">
+					<source src="@ViewModel.UrlExibicao(group.Video.Id)" type="video/mp4"/>
+								Seu navegador não suporta a tag de vídeo.
+							</video>
+						</div>
+					}
+					else
+					{
+						<img src="/images/logoformav1.png" alt="Video Placeholder" class="card-thumbnail" />
+					}
+				</CardImage>
+				<CardContent>
+					<p>
+						<strong>Grupo: @group.Nome</strong>
+					</p>
+				</CardContent>
+				@* Adicionei esta div para agrupar os botões no footer do card *@
+				<SfButton OnClick="(async () => {await RemoverGrupo(group.Nome);})" CssClass="e-danger" style=" padding-top: 4px;">Remover</SfButton>
+				@* Corrigindo os métodos de chamada dos botões de controle para passar o nome do grupo *@
+				<SfButton CssClass="control-btn" @onclick="(() => ViewModel.PausePlayVideoForGroup(group.Nome))">⏯️ Pausar/Play</SfButton>
+				<SfButton CssClass="control-btn" @onclick="(() => ViewModel.RestartVideoForGroup(group.Nome))">🔄 Reiniciar</SfButton>
+				<SfButton @onclick="(() => ViewModel.OpenPlayerLink(group.Nome))" CssClass="e-info">Ver Player</SfButton>
+			</SfCard>
+		}
+	</div>
+}
+else
+{
+	<p style="text-align:center; margin-top: 20px;">Nenhum grupo adicionado ainda.</p>
+}
+
+
+<h4 style="text-align:center; font-family: 'Century Gothic', sans-serif; ">Vídeos Disponíveis</h4>
+
+@if (ViewModel.Videos.Any())
+{
+	<div class="video-cards-container">
+		@foreach (var video in ViewModel.Videos)
+		{
+			<SfCard CssClass="video-card">
+				<CardImage>
+
+					<img src="_content/FormaOS.Common.Presentation.UI/img/logoformav1.png" alt="Video Placeholder" class="card-thumbnail" />
+				</CardImage>
+				<CardContent>
+					<p><strong>@Path.GetFileNameWithoutExtension(video.FileName)</strong></p>
+					<p><small>Tamanho: @FormatFileSize(video.FileSize)</small></p>
+				</CardContent>
+				<SfButton @onclick="(() => ViewModel.AbrirDialogoCommand.Execute(video))" CssClass="e-primary" style=" padding-top: 4px;">
+					Enviar para Grupo
+				</SfButton>
+				@* Agrupando os botões do card de vídeo *@
+				<SfButton OnClick="(async() => {await EnviarVideoParaTodos(video.Id);})" CssClass="e-success">
+					Enviar para Todos
+				</SfButton>
+				<SfButton @onclick="(async () => await ViewModel.DeletarVideoCommand.ExecuteAsync(video.Id))" CssClass="e-danger">
+					Excluir
+				</SfButton>
+			</SfCard>
+		}
+	</div>
+}
+else
+{
+	<p>Nenhum vídeo encontrado.</p>
+}
+
+@* SfDialog para seleção de grupo *@
+<SfDialog @bind-Visible="ViewModel.IsGroupSelectionDialogVisible"
+		  Width="400px"
+		  ShowCloseIcon="true"
+		  IsModal="true"
+		  Target="#app">
+	@* Target é importante para o dialog aparecer sobre o conteúdo *@
+	<DialogTemplates>
+		<Header>
+			Selecionar Grupo para Enviar Vídeo
+		</Header>
+		<Content>
+			@if (ViewModel.Grupos.Any())
+			{
+				<div class="group-list-for-dialog">
+				@foreach (var group in ViewModel.Grupos.Select(group => group.Nome).ToList())
+					{
+						<SfButton CssClass="e-info" @onclick="(async () => await ViewModel.EnviarVideoGrupoCommand.ExecuteAsync(group))" style="width:100%; margin-bottom: 10px;">
+							@group
+						</SfButton>
+					}
+				</div>
+			}
+			else
+			{
+				<p>Nenhum grupo ativo para enviar.</p>
+			}
+		</Content>
+	</DialogTemplates>
+	<DialogButtons>
+		<DialogButton Content="Cancelar" OnClick=" ()=> ViewModel.FecharDialogoCommand.Execute(null)" />
+	</DialogButtons>
+</SfDialog>
+
+<ToastCustomComponent @ref="SfToast" ToastBuilder="@ViewModel.ToastBuilder" ToastTimeout="5000" />
+
+
+
+<style>
+	.tv-frame {
+	background: #000;
+	height: 100%;
+	/* border-radius: 15px; */
+	/* overflow: hidden; */
+	box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.5);
+	}
+
+
+
+
+	/* Estilos para o componente */
+	.group-creation-section {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 20px;
+	justify-content: center;
+	padding: 20px;
+	/* background-color: #e3f2fd; */
+	border-radius: 8px;
+	box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+	}
+
+
+
+	.group-creation-section label {
+	font-weight: bold;
+	color: #FF5722;
+	}
+
+
+
+	.active-groups-container {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 15px;
+	justify-content: center;
+	margin-top: 20px;
+	padding: 10px;
+	}
+
+
+
+	.group-card {
+	width: 250px; /* Largura ajustada para caber os 3 botões */
+
+	box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+	border-radius: 8px;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	}
+
+
+
+	.group-card .e-card-content {
+	padding: 10px;
+	text-align: center;
+	font-size: 1.1em;
+	font-weight: bold;
+	color: #FF5722;
+	}
+
+
+
+	.group-card .e-card-actions {
+	padding: 10px;
+	border-top: 1px solid #eee;
+	display: flex;
+	justify-content: space-around; /* Distribui os botões */
+
+	gap: 5px; /* Pequeno espaçamento entre botões */
+	}
+
+
+
+	.group-card .e-btn {
+	flex-grow: 1; /* Faz os botões crescerem para preencher o espaço */
+
+	white-space: nowrap; /* Evita que o texto quebre */
+	}
+
+
+
+	.selected-group-controls {
+	margin-top: 30px;
+	padding: 20px;
+	background-color: #ff7007bd; /* Cor mais neutra para os controles */
+
+	border-radius: 8px;
+	box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+	}
+
+
+
+	.selected-group-controls h4 {
+	color: #ffffff;
+	}
+
+
+
+	.controls-group-action {
+	display: flex;
+	justify-content: center;
+	gap: 15px;
+	margin-top: 15px;
+	}
+
+
+
+
+	/* Estilos para os cards de vídeo */
+	.video-cards-container {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 20px;
+	justify-content: center;
+	padding: 5px;
+	margin-top: 20px;
+	}
+
+
+
+	.video-card {
+	width: 210px;
+	box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+	border-radius: 8px;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	}
+
+
+
+	.video-card .card-thumbnail {
+	width: 100%;
+	height: 120px;
+	object-fit: cover;
+	background-color: #f0f0f0;
+	display: block;
+	}
+
+
+
+	.video-card .e-card-content {
+	padding: 10px;
+	flex-grow: 1;
+	}
+
+
+
+	.video-card .e-card-actions {
+	padding: 10px;
+	border-top: 1px solid #eee;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	}
+
+
+	.e-primary.e-btn:hover {
+	background-color: #ff9907;
+	border-color: #ff9907;
+	}
+
+
+
+	.e-info.e-btn {
+	background-color: #6c757d;
+	border-color: #6c757d;
+	color: white;
+	}
+
+
+	.e-card .e-card-image {
+	height: 160px;
+	}
+
+
+
+	.e-btn.e-info:focus {
+	background-color: #FF5722;
+	border-color: #FF5722;
+	}
+
+
+
+	.e-success.e-btn {
+	background-color: #4CAF50;
+	border-color: #4CAF50;
+	color: white;
+	}
+
+
+
+	.e-success.e-btn:hover {
+	background-color: #388E3C;
+	border-color: #388E3C;
+	}
+
+
+
+	.e-danger.e-btn {
+	background-color: #f44336;
+	border-color: #f44336;
+	color: white;
+	}
+
+
+
+	.e-danger.e-btn:hover {
+	background-color: #d32f2f;
+	border-color: #d32f2f;
+	}
+
+
+
+	.e-btn:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+	}
+
+
+
+
+	/* Estilos para o dialog de seleção de grupo */
+	.group-list-for-dialog {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 15px;
+	}
+
+
+
+
+	/* Estilos gerais */
+	.pa-4 {
+	padding: 1.5rem !important;
+	}
+
+
+
+	.mb-4 {
+	margin-bottom: 1.5rem !important;
+	}
+
+
+
+	.d-flex {
+	display: flex !important;
+	}
+
+
+
+	.align-center {
+	align-items: center !important;
+	}
+
+
+
+	.text-white {
+	color: white !important;
+	}
+
+
+
+	.flex-grow-1 {
+	flex-grow: 1 !important;
+	}
+
+
+
+	.mt-2 {
+	margin-top: 0.5rem !important;
+	}
+</style>
+
+@code {
+
+	internal ToastCustomComponent SfToast = new();
+
+	private async Task OnChange(UploadChangeEventArgs args){
+
+		var listFiles = new List<IBrowserFile>();
+
+		foreach (var file in args.Files)
+		{
+			listFiles.Add(file.File);
+		}
+		await ViewModel.ImportarVideosCommand.ExecuteAsync(listFiles);
+	}
+
+	public async Task AdicionarGrupo()
+	{
+		await ViewModel.AdicionarGrupoCommand.ExecuteAsync(null);
+
+		await SfToast.Toast.ShowAsync();
+	}
+
+	public async Task RemoverGrupo(string grupoNome)
+	{
+		await ViewModel.RemoveGrupoCommand.ExecuteAsync(grupoNome);
+
+		await SfToast.Toast.ShowAsync();
+	}
+
+	
+
+	public async Task EnviarVideoParaTodos(Guid video)
+	{
+		await ViewModel.EnviarVideoParaTodosCommand.ExecuteAsync(video);
+
+		await SfToast.Toast.ShowAsync();
+	}
+
+
+	private static string FormatFileSize(long bytes)
+	{
+		string[] Suffix = { "Bytes", "KB", "MB", "GB", "TB" };
+		int i;
+		double dblSByte = bytes;
+		for (i = 0; i < Suffix.Length && bytes >= 1024; i++, bytes /= 1024)
+		{
+			dblSByte = bytes / 1024.0;
+		}
+		return string.Format("{0:0.#} {1}", dblSByte, Suffix[i]);
+	}
+
+	
+	
+
+	
+}

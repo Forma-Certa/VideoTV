@@ -1,0 +1,13 @@
+﻿global using System.Security.Claims;
+global using FormaOS.Common.Application.Authorization;
+global using FormaOS.Common.Application.Resultados;
+global using FormaOS.Common.Application.Shared.Authentication;
+global using FormaOS.Common.Application.Shared.Authorization;
+global using FormaOS.Common.Presentation.ApiResultados;
+global using FormaOS.Common.Presentation.Endpoints;
+global using FormaOS.Modulo.VideoTV.Presentation;
+global using MediatR;
+global using Microsoft.AspNetCore.Builder;
+global using Microsoft.AspNetCore.Http;
+global using Microsoft.AspNetCore.Routing;
+global using Permissao = FormaOS.Common.Application.Shared.Authorization.Permissao;

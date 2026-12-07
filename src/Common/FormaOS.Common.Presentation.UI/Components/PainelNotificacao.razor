@@ -1,0 +1,128 @@
+
+<section class="bg-gray-50 dark:bg-gray-950">
+
+    <SfDialog ShowCloseIcon=true @ref="Dialog" Id="notification" Target="#target" CssClass="!bg-white dark:!bg-gray-800 rounded-lg overflow-hidden" Width="@DialogWidth" Visible="@IsDialogVisible" aria-label="chat notification" role="dialog">
+        <DialogTemplates>
+            <Header>
+                <div class="flex justify-between items-center p-4">
+                    <div class="flex items-center gap-2 h-6">
+                        <span class="e-icons e-arrow-left !text-2xl !text-gray-500 dark:!text-gray-300"></span>
+                        <h1 class="text-base md:text-lg text-gray-900 dark:text-white font-medium">Notifications</h1>
+                    </div>
+                    <SfDropDownButton @ref="Dropdown" CssClass="e-flat e-small e-caret-hide" IconCss="e-icons e-more-vertical-1" Type="button" aria-label="notification options" role="button" style="padding-left: 12px !important;">
+                        <DropDownButtonEvents Opened="@(() => { IsDropdownOpened = true; })" Closed="@(() => { IsDropdownOpened = false; })"></DropDownButtonEvents>
+                        <DropDownMenuItems>
+                            <DropDownMenuItem Text="Mark all as read" IconCss="e-icons e-link" />
+                            <DropDownMenuItem Text="Notification settings" IconCss="e-icons e-settings" />
+                        </DropDownMenuItems>
+                    </SfDropDownButton>
+                </div>
+            </Header>
+            <Content>
+                <SfTab>
+                    <TabItems>
+                        <TabItem>
+                            <HeaderTemplate>
+                                <div class="w-full">Messages</div>
+                            </HeaderTemplate>
+                            <ContentTemplate>
+                                <div class="px-3 py-2 mt-2 border-b border-gray-200 dark:border-gray-600">
+                                    <SfChip class="flex items-center gap-2" Selection="Syncfusion.Blazor.Buttons.SelectionType.Single" SelectedChips="@ChoiceSelected">
+                                        <ChipItems>
+                                            <ChipItem Text="All" CssClass="e-outline !rounded !m-0"></ChipItem>
+                                            <ChipItem Text="Unread" CssClass="e-outline !rounded !m-0"></ChipItem>
+                                            <ChipItem Text="&#64;mentions" CssClass="e-outline !rounded !m-0"></ChipItem>
+                                        </ChipItems>
+                                    </SfChip>
+                                </div>
+                                <div class="p-3 sm:py-2">
+                                    <p class="text-sm md:text-xs font-medium text-gray-900 dark:text-white">Important</p>
+                                </div>
+                                <SfListView CssClass="border-0 e-list-template" DataSource="@ChatData" Height="445px" aria-label="recent notification" role="list">
+                                    <ListViewFieldSettings Id="Id" Text="Content" TValue="Message"></ListViewFieldSettings>
+                                    <ListViewTemplates TValue="Message">
+                                        <Template>
+                                            @{
+                                                <div class="flex gap-2 py-3 px-4 sm:px-3 border-b border-gray-200 dark:border-gray-600">
+                                                    <div class="shrink-0">
+                                                        @if (!string.IsNullOrEmpty(context.Initial))
+                                                        {
+                                                            <span class="e-avatar e-avatar-circle  !bg-red-100 !text-red-700 dark:!text-red-400">@context.Initial</span>
+                                                        }
+                                                    </div>
+                                                    <div class="w-full flex justify-between">
+                                                        <div class="flex flex-col gap-0.5 text-sm text-gray-900 dark:text-white">
+                                                            <p><span class="font-medium">@context.Sender</span> messaged you</p>
+                                                            <p>@context.Content</p>
+                                                            <p>In chat with you.</p>
+                                                        </div>
+                                                        <p class="text-xs text-gray-500 dark:text-gray-400 text-end w-14 shrink-0">@context.Time</p>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </Template>
+                                    </ListViewTemplates>
+                                </SfListView>
+                            </ContentTemplate>
+                        </TabItem>
+                        <TabItem>
+                            <HeaderTemplate>
+                                <div class="w-full">Calls</div>
+                            </HeaderTemplate>
+                            <ContentTemplate>
+                                <div class="text-center py-6" style="min-height: 340px">No records found</div>
+                            </ContentTemplate>
+                        </TabItem>
+                    </TabItems>
+                </SfTab>
+            </Content>
+        </DialogTemplates>
+        <DialogPositionData X="right" Y="top"></DialogPositionData>
+        <DialogEvents Opened="@(args=> args.PreventFocus = true)"></DialogEvents>
+    </SfDialog>
+</section>
+
+@code{
+
+    private SfDialog? Dialog;
+    private SfDropDownButton? Dropdown;
+    private bool IsDropdownOpened = false;
+    [Parameter, EditorRequired]
+    public bool IsDialogVisible { get; set; }
+    private string DialogWidth = "448px";
+    private readonly string[] ChoiceSelected = { "All" };
+
+    private readonly List<Message> ChatData = new List<Message>
+        {
+            new Message { Id = 1, Initial = "LG", Sender = "Lisa Green", ColorTheme = "Green", Content = "Hi, Rachael Lee", Time = "9:46 AM" },
+            new Message { Id = 2, Initial = "OA", Sender = "Oliva Adams", ColorTheme = "Orange", Content = "Hi, David Clark", Time = "9:46 AM" },
+            new Message { Id = 3, Initial = "SM", Sender = "Sophia Martinez", ColorTheme = "Green", Content = "Hi, John wilson", Time = "9:46 AM" },
+            new Message { Id = 4, Initial = "TH", Sender = "Tom Harris", ColorTheme = "Red", Content = "Hi, Oliva Adams", Time = "9:46 AM" },
+            new Message { Id = 5, Initial = "SM", Sender = "Sophia Martinez", ColorTheme = "Green", Content = "Hi, Lucas Robinson", Time = "9:46 AM" }
+        };
+
+    [JSInvokable]
+    public async Task ResizeHandler(string message, int windowWidth)
+    {
+        if (message == "resizeAction" && Dialog != null)
+        {
+            DialogWidth = windowWidth < 480 ? "328px" : "448px";
+            await Dialog.RefreshPositionAsync();
+            if (IsDropdownOpened && Dropdown != null)
+            {
+                Dropdown.Toggle();
+            }
+            StateHasChanged();
+        }
+    }
+
+    public class Message
+    {
+        public int Id { get; set; }
+        public string Initial { get; set; } = string.Empty;
+        public string Sender { get; set; } = string.Empty;
+        public string ColorTheme { get; set; } = string.Empty;
+        public string Content { get; set; } = string.Empty;
+        public string Time { get; set; } = string.Empty;
+    }
+}

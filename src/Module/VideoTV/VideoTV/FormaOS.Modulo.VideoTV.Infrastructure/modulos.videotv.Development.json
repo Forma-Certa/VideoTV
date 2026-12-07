@@ -1,0 +1,7 @@
+{
+  "videotv": {
+    "ModuloConfiguracoes": {
+      "CaminhoVideos": "./videos"
+    }
+  }
+}

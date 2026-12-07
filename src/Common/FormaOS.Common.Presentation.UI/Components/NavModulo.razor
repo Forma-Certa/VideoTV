@@ -1,0 +1,103 @@
+@using Blazing.Mvvm.Components
+@using Blazing.Mvvm.Components.Routing
+@using FormaOS.Common.Presentation.UI.Authorization
+@using FormaOS.Common.Presentation.UI.Services
+
+@inherits MvvmComponentBase<NavModuloViewModel>
+<div >
+
+    @if (Item.Permissao is not null)
+    {
+        <PermissionView Permissions="@Item.Permissao">
+            @if (Item.NavigationItems is null)
+            {
+                <div class="text-base font-normal pl-2">
+                <MvvmKeyNavLink @onclick="() => ViewModel.EnviarNotificacaoTituloCommand.Execute(Item.Menu)" NavigationKey="@Item.ViewModel">
+                   <span class="e-icons e-user-defined" aria-hidden="true"/><span style="color:#616161; font-size:medium"> @Item.Menu</span>
+                </MvvmKeyNavLink>
+                </div>
+            }
+            else
+            {
+                <SfAccordion class="!border-0 bg-transparent" ExpandMode="ExpandMode.Single">
+                    <AccordionItems >
+
+                        <AccordionItem>
+                            <HeaderTemplate>
+                                <span class="e-icons e-settings"></span><span class="text-base font-normal"  style="color:#616161; font-size:medium; font-weight:700">@Item.Menu</span>
+                            </HeaderTemplate>
+
+                         
+                            <ContentTemplate>
+                                @foreach (var subItem in Item.NavigationItems)
+                                {
+
+                                        <NavModulo Item="@subItem"></NavModulo>
+                                    
+                                }
+                            </ContentTemplate>
+                        </AccordionItem>
+                    </AccordionItems>
+                </SfAccordion>
+            }
+        </PermissionView>
+    }
+    else
+    {
+        @if (Item.NavigationItems is null)
+        {
+          
+            <MvvmKeyNavLink class="nav-link" ActiveClass="" @onclick="() => ViewModel.EnviarNotificacaoTituloCommand.Execute(Item.Menu)" NavigationKey="@Item.ViewModel">
+                        <span class="e-icons e-home"></span><span style="color:#616161; font-size:medium"> @Item.Menu</span>
+
+               
+            </MvvmKeyNavLink>
+              
+        }
+        else
+        {
+            <SfAccordion class="!border-0 bg-transparent" ExpandMode="ExpandMode.Single">
+                <AccordionItems>
+
+                    <AccordionItem class="!border-0 bg-transparent">
+                        <HeaderTemplate>
+                            <span class="e-icons e-filemanager" aria-hidden="true"></span><span class="ms-4" style="color:#616161; font-size:medium; font-weight:700"> @Item.Menu</span>
+                        </HeaderTemplate>
+
+                        <ContentTemplate>
+                            @foreach (var subItem in Item.NavigationItems)
+                            {
+                                <NavModulo Item="@subItem"></NavModulo>
+                            }
+                        </ContentTemplate>
+                    </AccordionItem>
+                </AccordionItems>
+            </SfAccordion>
+        }
+    }
+
+</div>
+<style>
+
+    .e-icons{
+        color:#616161;
+        font-size:28px;
+        font-weight:500;
+
+    }
+    .e-accordion {
+    background: transparent;
+    border: 0px;
+    border-radius: 0px;
+}
+.title {
+    font-size: 20px;
+}
+</style>
+@code
+{
+    [Parameter, EditorRequired]
+    public INavigationItem Item { get; set; } = default!;
+
+
+}

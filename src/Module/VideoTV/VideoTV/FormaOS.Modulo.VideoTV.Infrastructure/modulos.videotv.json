@@ -1,0 +1,23 @@
+{
+  "videotv": {
+    "Outbox": {
+      "IntervalInSeconds": 5,
+      "BatchSize": 20
+    },
+    "Inbox": {
+      "IntervalInSeconds": 5,
+      "BatchSize": 20
+    },
+    "ModuloInfo": {
+      "ModuloNome": "VideoTV",
+      "ModuloDescricao": "VideoTV module for managing video content in the application.",
+      "ModuloAutor": "Brian",
+      "ModuloDependencias": []
+    },
+    "ModuloConfiguracoes": {
+      "CaminhoVideos": "/mnt/videotv/videos",
+      "MaxVideoUploadSizeMB": 100,
+      "FormatosSuportados": [ ".mp4", ".webm", ".ogg" ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+*.user
+.containers/
+.env
+!VideoTV.slnLaunch.user

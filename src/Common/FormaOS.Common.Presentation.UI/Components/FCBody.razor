@@ -1,0 +1,30 @@
+@using FormaOS.Common.Application.Shared.Authorization
+@using FormaOS.Common.Presentation.UI.Services
+@using Blazing.Mvvm.Components
+@using Blazing.Mvvm.Components.Routing
+@using FormaOS.Common.Presentation.UI.Authorization
+
+<div class="d-flex flex-column body">
+    <PermissionView @ref=PermissionView Permissions="Autorizacao">
+        <Authorized >
+            @ChildContent(PermissionView)
+        </Authorized>
+        <NotAuthorized>
+            <RedirecionarHome/>
+        </NotAuthorized>
+    </PermissionView>
+</div>
+<style>
+    .body {
+    --margem: 1rem;
+        height: calc(100vh - 48px - var(--margem)*2);
+    }
+</style>
+@code {
+    [Parameter, EditorRequired]
+    public RenderFragment<PermissionView?> ChildContent { get; set; } = default!;
+    [Parameter]
+    public PermissionRequirement? Autorizacao { get; set; } = null;
+
+    private PermissionView PermissionView { get; set; } = default!;
+} 

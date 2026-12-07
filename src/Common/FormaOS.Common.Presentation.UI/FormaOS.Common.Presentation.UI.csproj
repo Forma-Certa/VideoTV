@@ -1,0 +1,66 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+	  <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+	  <NeutralLanguage>en-US</NeutralLanguage>
+  </PropertyGroup>
+
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+	  <PackageReference Include="Blazing.Mvvm" Version="2.2.0" />
+	  <PackageReference Include="Blazor.Extensions.Canvas" Version="1.1.1" />
+	  <PackageReference Include="Blazored.LocalStorage" Version="4.5.0" />
+	  <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+	  <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="9.0.5" />
+	  <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="9.0.5" PrivateAssets="all" />
+	  <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="9.0.5" />
+	  <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="9.0.23" />
+	  <PackageReference Include="Microsoft.Extensions.Http" Version="9.0.5" />
+	  <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="9.5.0" />
+	  <PackageReference Include="Polly" Version="8.5.2" />
+	  <PackageReference Include="Polly.Extensions" Version="8.5.2" />
+	  <PackageReference Include="Syncfusion.Blazor.Buttons" Version="29.2.8" />
+	  <PackageReference Include="Syncfusion.Blazor.Data" Version="29.2.8" />
+	  <PackageReference Include="Syncfusion.Blazor.DropDowns" Version="29.2.8" />
+	  <PackageReference Include="Syncfusion.Blazor.Grid" Version="29.2.8" />
+	  <PackageReference Include="Syncfusion.Blazor.Navigations" Version="29.2.8" />
+	  <PackageReference Include="Syncfusion.Blazor.Notifications" Version="29.2.8" />
+	  <PackageReference Include="Syncfusion.Blazor.Popups" Version="29.2.8" />
+	  <PackageReference Include="Syncfusion.Blazor.Themes" Version="29.2.8" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FormaOS.Common.Application.Contract\FormaOS.Common.Application.Shared.csproj" />
+  </ItemGroup>
+
+	<ItemGroup>
+	</ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+	<ItemGroup>
+	  <Folder Include="Properties\" />
+	  <Folder Include="wwwroot\lib\" />
+	</ItemGroup>
+	<ItemGroup>
+	  <Compile Update="Resources\SfResources.Designer.cs">
+	    <DesignTime>True</DesignTime>
+	    <AutoGen>True</AutoGen>
+	    <DependentUpon>SfResources.resx</DependentUpon>
+	  </Compile>
+	</ItemGroup>
+	<ItemGroup>
+	  <EmbeddedResource Update="Resources\SfResources.resx">
+	    <Generator>PublicResXFileCodeGenerator</Generator>
+	    <LastGenOutput>SfResources.Designer.cs</LastGenOutput>
+	  </EmbeddedResource>
+	</ItemGroup>
+
+
+</Project>

@@ -1,0 +1,10 @@
+﻿@page "/"
+@using Blazing.Mvvm.Components
+@attribute [ViewModelKey(nameof(IndexViewModel))]
+@inherits MvvmComponentBase<IndexViewModel>
+
+<div class="d-flex flex-column align-items-center mt-5">
+    <h3 class="mb-4" style="color:#FF6600;">VideoTV</h3>
+    <p>Gerencie os vídeos e grupos de exibição das TVs.</p>
+    <a class="btn btn-primary" href="gerenciamentoVideo">Abrir gerenciador de TVs</a>
+</div>

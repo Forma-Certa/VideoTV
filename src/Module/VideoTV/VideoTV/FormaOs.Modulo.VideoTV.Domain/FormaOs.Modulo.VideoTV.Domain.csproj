@@ -1,0 +1,7 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Common\FormaOS.Common.Domain\FormaOS.Common.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

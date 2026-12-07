@@ -1,0 +1,21 @@
+﻿
+.backgroundlogin {
+    background: linear-gradient(135deg, rgba(255,102,0,1) 0%, rgba(255,192,91,1) 44%, rgba(255,223,180,1) 100%);
+}
+.content {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    -webkit-transform: translate(-50%, -50%);
+    transform: translate(-50%, -50%);
+}
+
+footer {
+    display:flex;
+  justify-content:stretch;
+  justify-items:stretch;
+  justify-self:stretch;
+    position:fixed;
+    bottom:0;
+
+}

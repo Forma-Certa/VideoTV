@@ -1,0 +1,8 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+	<ItemGroup>
+	<ProjectReference Include="..\..\..\..\Common\FormaOS.Common.Application\FormaOS.Common.Application.csproj" />
+	<ProjectReference Include="..\FormaOS.Modulo.VideoTV.Application.Share\FormaOS.Modulo.VideoTV.Application.Share.csproj" />
+	<ProjectReference Include="..\FormaOs.Modulo.VideoTV.Domain\FormaOs.Modulo.VideoTV.Domain.csproj" />
+
+	</ItemGroup>
+</Project>

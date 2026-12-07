@@ -1,0 +1,87 @@
+﻿using System.Collections.Concurrent;
+using System.IO;
+using System.Text.Json;
+using FormaOs.Modulo.VideoTV.Domain.Grupos;
+using FormaOS.Modulo.VideoTV.Application.Share;
+using FormaOS.Modulo.VideoTV.Application.Share.Grupos;
+using FormaOS.Modulo.VideoTV.Application.Share.Videos;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
+
+namespace FormaOS.Modulo.VideoTV.Application.Hubs;
+public class VideoHub : Hub<IVideoHub>
+{
+    private readonly ILogger<VideoHub> _logger;
+    public VideoHub(ILogger<VideoHub> logger)
+    {
+        _logger = logger;
+    }
+
+    public override async Task OnConnectedAsync()
+    {
+        // Ao conectar, a tela de gerenciamento precisa da lista completa de grupos com seus vídeos atuais
+        // para exibir os cards corretos.
+
+        string groupNameFromQuery = Context.GetHttpContext()?.Request.Query["grupo"].ToString();
+
+        if (!string.IsNullOrEmpty(groupNameFromQuery))
+        {
+            // É um cliente de exibição (player)
+            await Groups.AddToGroupAsync(Context.ConnectionId, groupNameFromQuery);
+            _logger.LogInformation("[Hub] Cliente '{ConnectionId}' adicionado ao grupo '{Grupo}'.", Context.ConnectionId, groupNameFromQuery);
+        }
+        await base.OnConnectedAsync();
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        string groupNameFromQuery = Context.GetHttpContext()?.Request.Query["group"].ToString();
+        if (!string.IsNullOrEmpty(groupNameFromQuery))
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupNameFromQuery);
+            _logger.LogInformation("[Hub] Cliente '{ConnectionId}' removido do grupo '{Grupo}'.", Context.ConnectionId, groupNameFromQuery);
+        }
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    public async Task RemoveFromGroup(string groupName)
+    {
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
+        await Clients.Caller.ReceiveMessage($"Você saiu do grupo: {groupName}");
+        Console.WriteLine($"[Hub] Cliente {Context.ConnectionId} removido do grupo: {groupName}");
+    }
+
+    public async Task SendPausarTodosVideo()
+    {
+        await Clients.All.ReceivePauseVideo();
+        _logger.LogInformation("[Hub] Comando Pausar/Play enviado para o todos os grupos.");
+    }
+
+    public async Task SendPauseVideoGrupo(string nomeGrupo)
+    {
+        await Clients.Group(nomeGrupo).ReceivePauseVideo();
+        _logger.LogInformation("[Hub] Comando Pausar/Play enviado para o grupo '{Grupo}'.", nomeGrupo);
+    }
+
+    public async Task SendRedirecionaVideoGrupo(string nomeGrupo)
+    {
+        await Clients.Group(nomeGrupo).ReceiveRedirecionar();
+        _logger.LogInformation("[Hub] Comando Pausar/Play enviado para o grupo '{Grupo}'.", nomeGrupo);
+    }
+
+    
+
+    public async Task SendRestartVideo()
+    {
+
+        await Clients.All.ReceiveRestartVideo();
+        _logger.LogInformation("[Hub] Comando Reiniciar enviado para todos os grupos.");
+    }
+
+    public async Task SendRestartVideoInGroup(string nomeGrupo)
+    {
+        await Clients.Group(nomeGrupo).ReceiveRestartVideo();
+        _logger.LogInformation("[Hub] Comando Reiniciar enviado para o grupo '{Grupo}'.", nomeGrupo);
+    }
+
+}

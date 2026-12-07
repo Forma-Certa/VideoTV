@@ -1,0 +1,12 @@
+services:
+  videotv.api:
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_HTTP_PORTS=8080
+      # Dentro do container o banco é o serviço videotv.database e os vídeos ficam no volume montado.
+      - ConnectionStrings__Database=Host=videotv.database;Port=5432;Database=videotv;Username=postgres;Password=postgres;Include Error Detail=true
+      - videotv__ModuloConfiguracoes__CaminhoVideos=/mnt/videotv/videos
+      # Origem do front (nginx em :5172, ou dotnet run durante o desenvolvimento).
+      - Cors__AllowedOrigins__0=http://localhost:5172
+    ports:
+      - "5000:8080"

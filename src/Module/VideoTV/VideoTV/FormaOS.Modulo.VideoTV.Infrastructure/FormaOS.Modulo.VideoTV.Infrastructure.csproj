@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <None Remove="modulos.videotv.Development.json" />
+    <None Remove="modulos.videotv.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="modulos.videotv.Development.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="modulos.videotv.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Common\FormaOS.Common.Infrastructure\FormaOS.Common.Infrastructure.csproj" />
+    <ProjectReference Include="..\FormaOS.Modulo.VideoTV.Application\FormaOS.Modulo.VideoTV.Application.csproj" />
+    <ProjectReference Include="..\FormaOS.Modulo.VideoTV.Endpoints\FormaOS.Modulo.VideoTV.Endpoints.csproj" />
+  </ItemGroup>
+
+</Project>
