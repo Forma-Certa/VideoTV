@@ -5,8 +5,8 @@ using FormaOS.Modulo.VideoTV.Application.Videos.Extensions;
 namespace FormaOS.Modulo.VideoTV.Application.Grupos.Extensions;
 internal static class GrupoExtension
 {
-    public static GrupoResponse ToGrupoResponse(this Grupo grupo)
+    public static GrupoResponse ToGrupoResponse(this Grupo grupo, bool isPaused = false)
     {
-        return new GrupoResponse(grupo.Nome, grupo.EmExecucao?.ToVideoResponse());
+        return new GrupoResponse(grupo.Nome, grupo.EmExecucao?.ToVideoResponse(), grupo.EmExecucao is not null && isPaused);
     }
 }

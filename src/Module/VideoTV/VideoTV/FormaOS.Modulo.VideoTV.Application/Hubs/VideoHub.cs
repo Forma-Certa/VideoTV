@@ -2,6 +2,7 @@
 using System.IO;
 using System.Text.Json;
 using FormaOs.Modulo.VideoTV.Domain.Grupos;
+using FormaOS.Modulo.VideoTV.Application.Services;
 using FormaOS.Modulo.VideoTV.Application.Share;
 using FormaOS.Modulo.VideoTV.Application.Share.Grupos;
 using FormaOS.Modulo.VideoTV.Application.Share.Videos;
@@ -12,9 +13,12 @@ namespace FormaOS.Modulo.VideoTV.Application.Hubs;
 public class VideoHub : Hub<IVideoHub>
 {
     private readonly ILogger<VideoHub> _logger;
-    public VideoHub(ILogger<VideoHub> logger)
+    private readonly IGrupoPlaybackStateStore _playbackStateStore;
+
+    public VideoHub(ILogger<VideoHub> logger, IGrupoPlaybackStateStore playbackStateStore)
     {
         _logger = logger;
+        _playbackStateStore = playbackStateStore;
     }
 
     public override async Task OnConnectedAsync()
@@ -59,8 +63,10 @@ public class VideoHub : Hub<IVideoHub>
 
     public async Task SendPauseVideoGrupo(string nomeGrupo)
     {
+        bool isPaused = _playbackStateStore.TogglePause(nomeGrupo);
         await Clients.Group(nomeGrupo).ReceivePauseVideo();
-        _logger.LogInformation("[Hub] Comando Pausar/Play enviado para o grupo '{Grupo}'.", nomeGrupo);
+        await Clients.All.ReceivePauseStateChanged(nomeGrupo, isPaused);
+        _logger.LogInformation("[Hub] Comando Pausar/Play enviado para o grupo '{Grupo}' (Pausado: {IsPaused}).", nomeGrupo, isPaused);
     }
 
     public async Task SendRedirecionaVideoGrupo(string nomeGrupo)
@@ -69,18 +75,20 @@ public class VideoHub : Hub<IVideoHub>
         _logger.LogInformation("[Hub] Comando Pausar/Play enviado para o grupo '{Grupo}'.", nomeGrupo);
     }
 
-    
+
 
     public async Task SendRestartVideo()
     {
-
+        _playbackStateStore.ClearAll();
         await Clients.All.ReceiveRestartVideo();
         _logger.LogInformation("[Hub] Comando Reiniciar enviado para todos os grupos.");
     }
 
     public async Task SendRestartVideoInGroup(string nomeGrupo)
     {
+        _playbackStateStore.SetPaused(nomeGrupo, false);
         await Clients.Group(nomeGrupo).ReceiveRestartVideo();
+        await Clients.All.ReceivePauseStateChanged(nomeGrupo, false);
         _logger.LogInformation("[Hub] Comando Reiniciar enviado para o grupo '{Grupo}'.", nomeGrupo);
     }
 

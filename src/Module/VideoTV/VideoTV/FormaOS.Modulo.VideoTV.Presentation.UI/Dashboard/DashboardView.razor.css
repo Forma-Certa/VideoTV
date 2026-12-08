@@ -1,5 +1,5 @@
 .dashboard-page {
-    max-width: 1380px;
+    max-width: 100%;
     margin: 0 auto;
     padding: 8px 0 48px;
     display: flex;
@@ -216,13 +216,14 @@
 
 /* Main 2-column content */
 .dashboard-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
     gap: 20px;
     align-items: start;
 }
 
 .dashboard-panel {
+    width: 100%;
     background-color: #ffffff;
     border: 1px solid #ece2da;
     border-radius: 14px;
@@ -267,6 +268,11 @@
     color: #6e625a;
 }
 
+.panel-badge-paused {
+    background-color: rgba(245, 158, 11, 0.14);
+    color: #b45309;
+}
+
 .panel-link {
     display: inline-flex;
     align-items: center;
@@ -285,8 +291,8 @@
 
 /* Recent videos list */
 .recent-videos-list {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 12px;
 }
 
@@ -384,6 +390,26 @@
     background-color: #16a34a;
 }
 
+.paused-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background-color: rgba(245, 158, 11, 0.14);
+    color: #b45309;
+    flex-shrink: 0;
+}
+
+.paused-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #d97706;
+}
+
 .recent-video-meta {
     display: flex;
     align-items: center;
@@ -447,6 +473,11 @@
     background-color: #fbfefd;
 }
 
+.group-status-item.is-paused {
+    border-color: rgba(245, 158, 11, 0.32);
+    background-color: #fffdf7;
+}
+
 .group-status-item:hover {
     border-color: #e4d5c9;
     background-color: #ffffff;
@@ -478,6 +509,11 @@
     box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
 }
 
+.dot-paused {
+    background-color: #d97706;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+}
+
 .dot-idle {
     background-color: #b8aea6;
 }
@@ -503,6 +539,11 @@
 .pill-live {
     background-color: rgba(22, 163, 74, 0.12);
     color: #15803d;
+}
+
+.pill-paused {
+    background-color: rgba(245, 158, 11, 0.16);
+    color: #b45309;
 }
 
 .pill-idle {
@@ -634,10 +675,6 @@
 @media (max-width: 1120px) {
     .kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .dashboard-content {
-        grid-template-columns: 1fr;
     }
 }
 

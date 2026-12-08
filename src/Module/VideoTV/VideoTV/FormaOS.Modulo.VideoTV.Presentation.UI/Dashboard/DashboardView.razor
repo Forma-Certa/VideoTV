@@ -92,7 +92,7 @@
 
         <article class="kpi-card">
             <div class="kpi-top">
-                <span class="kpi-label">TVs no ar</span>
+                <span class="kpi-label">TVs rodando</span>
                 <span class="kpi-icon kpi-icon-green" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="2" fill="currentColor" />
@@ -103,16 +103,21 @@
                     </svg>
                 </span>
             </div>
-            <div class="kpi-value kpi-value-green">@(ViewModel.IsLoading ? "—" : ViewModel.GruposNoAr.ToString())</div>
+            <div class="kpi-value kpi-value-green">@(ViewModel.IsLoading ? "—" : ViewModel.GruposRodando.ToString())</div>
             <div class="kpi-meta">
                 @if (ViewModel.TotalGrupos == 0)
                 {
-                    <span>0% em exibição</span>
+                    <span>0% rodando</span>
+                }
+                else if (ViewModel.GruposPausados > 0)
+                {
+                    var pct = (int)Math.Round(100.0 * ViewModel.GruposRodando / ViewModel.TotalGrupos);
+                    <span>@ViewModel.GruposPausados @(ViewModel.GruposPausados == 1 ? "pausado" : "pausados") · @pct% rodando</span>
                 }
                 else
                 {
-                    var pct = (int)Math.Round(100.0 * ViewModel.GruposNoAr / ViewModel.TotalGrupos);
-                    <span>@pct% dos grupos exibindo agora</span>
+                    var pct = (int)Math.Round(100.0 * ViewModel.GruposRodando / ViewModel.TotalGrupos);
+                    <span>@pct% dos grupos rodando agora</span>
                 }
             </div>
         </article>
@@ -217,7 +222,8 @@
                 <div class="recent-videos-list">
                     @foreach (VideoModel video in ViewModel.UltimosVideos)
                     {
-                        var gruposExibindo = ViewModel.ContarGruposComVideo(video.Id);
+                        var gruposRodando = ViewModel.ContarGruposRodandoVideo(video.Id);
+                        var gruposPausados = ViewModel.ContarGruposPausadosVideo(video.Id);
                         var streamUrl = ViewModel.UrlExibicao(video.Id);
 
                         <article class="recent-video-item" @key="video.Id">
@@ -231,11 +237,18 @@
                             <div class="recent-video-info">
                                 <div class="recent-video-title-row">
                                     <h4 class="recent-video-name" title="@video.FileName">@video.FileName</h4>
-                                    @if (gruposExibindo > 0)
+                                    @if (gruposRodando > 0)
                                     {
                                         <span class="live-chip">
                                             <span class="live-dot"></span>
-                                            Em @gruposExibindo @(gruposExibindo == 1 ? "grupo" : "grupos")
+                                            Rodando em @gruposRodando @(gruposRodando == 1 ? "grupo" : "grupos")
+                                        </span>
+                                    }
+                                    @if (gruposPausados > 0)
+                                    {
+                                        <span class="paused-chip">
+                                            <span class="paused-dot"></span>
+                                            Pausado em @gruposPausados @(gruposPausados == 1 ? "grupo" : "grupos")
                                         </span>
                                     }
                                 </div>
@@ -272,7 +285,11 @@
             <div class="panel-header">
                 <div class="panel-title-group">
                     <h3 class="panel-title">Status dos grupos</h3>
-                    <span class="panel-badge">@ViewModel.GruposNoAr/@ViewModel.TotalGrupos no ar</span>
+                    <span class="panel-badge">@ViewModel.GruposRodando/@ViewModel.TotalGrupos rodando</span>
+                    @if (ViewModel.GruposPausados > 0)
+                    {
+                        <span class="panel-badge panel-badge-paused">@ViewModel.GruposPausados @(ViewModel.GruposPausados == 1 ? "pausado" : "pausados")</span>
+                    }
                 </div>
                 <a class="panel-link" href="gerenciamentoVideo">
                     <span>Configurar</span>
@@ -314,20 +331,26 @@
                 <div class="groups-status-list">
                     @foreach (GrupoModel grupo in ViewModel.GruposOrdenados)
                     {
-                        var isPlaying = grupo.Video is not null;
+                        var hasVideo = grupo.Video is not null;
+                        var isPaused = hasVideo && grupo.IsPaused;
+                        var isRunning = hasVideo && !grupo.IsPaused;
+                        var itemClass = isRunning ? "is-live" : isPaused ? "is-paused" : string.Empty;
+                        var dotClass = isRunning ? "dot-live" : isPaused ? "dot-paused" : "dot-idle";
+                        var pillClass = isRunning ? "pill-live" : isPaused ? "pill-paused" : "pill-idle";
+                        var statusLabel = isRunning ? "Rodando" : isPaused ? "Pausado" : "Aguardando";
 
-                        <article class="group-status-item @(isPlaying ? "is-live" : string.Empty)" @key="grupo.Nome">
+                        <article class="group-status-item @itemClass" @key="grupo.Nome">
                             <div class="group-status-main">
                                 <div class="group-status-head">
-                                    <span class="status-dot @(isPlaying ? "dot-live" : "dot-idle")" aria-hidden="true"></span>
+                                    <span class="status-dot @dotClass" aria-hidden="true"></span>
                                     <h4 class="group-status-name" title="@grupo.Nome">@grupo.Nome</h4>
-                                    <span class="status-pill @(isPlaying ? "pill-live" : "pill-idle")">
-                                        @(isPlaying ? "No ar" : "Aguardando")
+                                    <span class="status-pill @pillClass">
+                                        @statusLabel
                                     </span>
                                 </div>
 
                                 <p class="group-status-video" title="@(grupo.Video?.FileName ?? "Nenhum vídeo em reprodução")">
-                                    @if (isPlaying)
+                                    @if (hasVideo)
                                     {
                                         <span>@grupo.Video!.FileName</span>
                                     }

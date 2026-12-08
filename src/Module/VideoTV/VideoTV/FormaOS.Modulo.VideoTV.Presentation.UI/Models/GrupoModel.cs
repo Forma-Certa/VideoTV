@@ -7,10 +7,16 @@ public partial class GrupoModel : ObservableObject
     private string nome;
     [ObservableProperty]
     private VideoModel? video;
+    [ObservableProperty]
+    private bool isPaused;
 
     public static implicit operator GrupoModel(GrupoResponse grupoResponse)
     {
-        var grupo = new GrupoModel { Nome = grupoResponse.Nome };
+        var grupo = new GrupoModel
+        {
+            Nome = grupoResponse.Nome,
+            IsPaused = grupoResponse.Video is not null && (grupoResponse.IsPaused ?? false)
+        };
         if (grupoResponse.Video is not null)
         {
             grupo.Video = grupoResponse.Video;

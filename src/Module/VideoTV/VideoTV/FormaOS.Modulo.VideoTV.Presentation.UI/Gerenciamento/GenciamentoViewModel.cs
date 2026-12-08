@@ -16,16 +16,22 @@ namespace FormaOS.Modulo.VideoTV.Presentation.UI;
 [ViewModelDefinition(Key = nameof(GerenciamentoViewModel))]
 
 
-public partial class GerenciamentoViewModel : ViewModelBase
+public partial class GerenciamentoViewModel : ViewModelBase, IAsyncDisposable
 {
     private readonly ApiVideoTVServices _apiClient;
+    private readonly GroupPlaybackStateService _playbackState;
 
     private readonly HubConnection hubConnection;
+    private bool _disposed;
     [ObservableProperty]
     private string novoGrupo;
     [ObservableProperty]
     private VideoModel? videoSelecionado;
+    [ObservableProperty]
+    private string? grupoParaRemover;
     public bool IsGroupSelectionDialogVisible { get; set; }
+    public bool IsDeleteGroupDialogVisible { get; set; }
+    public bool IsRemovingGroup { get; set; }
 
     private string SelectedGroupForControls { get; set; } = string.Empty;
 
@@ -44,9 +50,14 @@ public partial class GerenciamentoViewModel : ViewModelBase
     public ObservableCollection<GrupoModel> Grupos { get; } = [];
     public ObservableCollection<VideoModel> Videos { get; } = [];
 
-    public GerenciamentoViewModel(ApiVideoTVServices apiClient, NavigationManager navigation, IJSRuntime jSRuntime)
+    public GerenciamentoViewModel(
+        ApiVideoTVServices apiClient,
+        GroupPlaybackStateService playbackState,
+        NavigationManager navigation,
+        IJSRuntime jSRuntime)
     {
         _apiClient = apiClient;
+        _playbackState = playbackState;
         Navigation = navigation;
         JSRuntime = jSRuntime;
 
@@ -66,10 +77,23 @@ public partial class GerenciamentoViewModel : ViewModelBase
         hubConnection.On<VideoFileResponse>("ReceiveVideo", ReceiveVideo);
         hubConnection.On<Guid>("ReceiveRemoverVideo", ReceiveRemoverVideo);
         hubConnection.On<string?, VideoFileResponse>("ReceiveAtualizarGrupo", ReceiveAtualizarGrupo);
+        hubConnection.On<string, bool>("ReceivePauseStateChanged", ReceivePauseStateChanged);
+        hubConnection.Reconnected += async _ => await LoadVideo();
 
     }
 
     public string UrlExibicao(Guid videoId) => _apiClient.UrlExibicao(videoId);
+
+    private void ReceivePauseStateChanged(string grupoNome, bool isPaused)
+    {
+        GrupoModel? grupo = Grupos.FirstOrDefault(x => x.Nome.Equals(grupoNome, StringComparison.OrdinalIgnoreCase));
+        if (grupo is not null)
+        {
+            grupo.IsPaused = grupo.Video is not null && isPaused;
+            _ = _playbackState.SetPausedAsync(grupoNome, grupo.IsPaused);
+            NotifyStateChanged();
+        }
+    }
 
     private void ReceiveAtualizarGrupo(string? grupoNome, VideoFileResponse response)
     {
@@ -83,6 +107,8 @@ public partial class GerenciamentoViewModel : ViewModelBase
             {
 
                 grupo.Video = null;
+                grupo.IsPaused = false;
+                _ = _playbackState.SetPausedAsync(grupoNome, false);
                 NotifyStateChanged();
                 grupo.Video = response;
                 NotifyStateChanged();
@@ -91,9 +117,11 @@ public partial class GerenciamentoViewModel : ViewModelBase
             return;
         }
 
+        _ = _playbackState.ClearAllAsync();
         foreach (GrupoModel grupo in Grupos)
         {
             grupo.Video = null;
+            grupo.IsPaused = false;
             NotifyStateChanged();
             grupo.Video = response;
             NotifyStateChanged();
@@ -111,8 +139,6 @@ public partial class GerenciamentoViewModel : ViewModelBase
         try
         {
             await hubConnection.StartAsync();
-
-            await hubConnection.SendAsync("GetActiveGroups");
         }
         catch (Exception ex)
         {
@@ -125,6 +151,7 @@ public partial class GerenciamentoViewModel : ViewModelBase
 
     private async Task LoadVideo()
     {
+        await _playbackState.InitializeAsync();
         Grupos.Clear();
         Videos.Clear();
         ListaVideosFileResponse? result = await _apiClient.ObterVideos();
@@ -139,9 +166,11 @@ public partial class GerenciamentoViewModel : ViewModelBase
         }
         if (grupoResponse is not null)
         {
+            await _playbackState.SyncFromServerAsync(grupoResponse.Grupos);
             foreach (GrupoResponse grupo in grupoResponse.Grupos)
             {
                 GrupoModel grupoModel = grupo;
+                grupoModel.IsPaused = grupoModel.Video is not null && (grupo.IsPaused ?? _playbackState.IsPaused(grupo.Nome));
                 Grupos.Add(grupoModel);
                 if (grupoModel.Video is not null)
                 {
@@ -172,17 +201,58 @@ public partial class GerenciamentoViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    public void AbrirConfirmacaoRemocaoGrupo(string nomeGrupo)
+    {
+        if (string.IsNullOrWhiteSpace(nomeGrupo))
+        {
+            return;
+        }
+
+        GrupoParaRemover = nomeGrupo;
+        IsDeleteGroupDialogVisible = true;
+        NotifyStateChanged();
+    }
+
+    [RelayCommand]
+    public void FecharConfirmacaoRemocaoGrupo()
+    {
+        if (IsRemovingGroup)
+        {
+            return;
+        }
+
+        IsDeleteGroupDialogVisible = false;
+        GrupoParaRemover = null;
+        NotifyStateChanged();
+    }
+
+    [RelayCommand]
     private async Task RemoveGrupo(string nomeGrupo)
     {
-        await hubConnection.SendAsync("SendRedirecionaVideoGrupo", nomeGrupo);
-        await _apiClient.DeletarGrupo(nomeGrupo);
+        if (string.IsNullOrWhiteSpace(nomeGrupo) || IsRemovingGroup)
+        {
+            return;
+        }
 
-        ToastBuilder = new("Sucesso!",
-                      $"Seu Grupo {NovoGrupo} foi removido e desconectado !!", "e-circle-check", "e-toast-success");
-
+        IsRemovingGroup = true;
         NotifyStateChanged();
 
+        try
+        {
+            await hubConnection.SendAsync("SendRedirecionaVideoGrupo", nomeGrupo);
+            await _apiClient.DeletarGrupo(nomeGrupo);
 
+            ToastBuilder = new("Sucesso!",
+                          $"Seu Grupo {nomeGrupo} foi removido e desconectado !!", "e-circle-check", "e-toast-success");
+
+            IsDeleteGroupDialogVisible = false;
+            GrupoParaRemover = null;
+        }
+        finally
+        {
+            IsRemovingGroup = false;
+            NotifyStateChanged();
+        }
     }
 
 
@@ -227,7 +297,7 @@ public partial class GerenciamentoViewModel : ViewModelBase
     private async Task DeletarVideo(Guid videoId)
     {
         await _apiClient.DeletarVideo(videoId);
-        
+
     }
     [RelayCommand]
 
@@ -235,6 +305,7 @@ public partial class GerenciamentoViewModel : ViewModelBase
     {
         VideoSelecionado = video;
         IsGroupSelectionDialogVisible = true;
+        NotifyStateChanged();
     }
 
 
@@ -267,6 +338,7 @@ public partial class GerenciamentoViewModel : ViewModelBase
     {
         IsGroupSelectionDialogVisible = false;
         VideoSelecionado = null;
+        NotifyStateChanged();
     }
 
 
@@ -280,6 +352,8 @@ public partial class GerenciamentoViewModel : ViewModelBase
         if (group != null)
         {
             group.Video = videoPath;
+            group.IsPaused = false;
+            _ = _playbackState.SetPausedAsync(groupName, false);
             //group.LastVideoPath = $"https://localhost:5001/{videoPath}"
             NotifyStateChanged();
             Console.WriteLine($"[Gerenciamento] Último vídeo do grupo '{groupName}' atualizado para: {videoPath}");
@@ -290,9 +364,11 @@ public partial class GerenciamentoViewModel : ViewModelBase
 
     private void UpdateAllGroupsLastVideo(VideoFileResponse videoPath)
     {
+        _ = _playbackState.ClearAllAsync();
         foreach (GrupoModel group in Grupos)
         {
             group.Video = videoPath;
+            group.IsPaused = false;
             //group.LastVideoPath = $"https://localhost:5001/{videoPath}"
         }
         NotifyStateChanged();
@@ -317,11 +393,32 @@ public partial class GerenciamentoViewModel : ViewModelBase
 
     public async Task PausePlayVideoForGroup(string groupName) // Renomeado e agora recebe groupName
     {
+        GrupoModel? grupo = Grupos.FirstOrDefault(g => g.Nome.Equals(groupName, StringComparison.OrdinalIgnoreCase));
+        if (grupo is null || grupo.Video is null)
+        {
+            return;
+        }
+
         if (hubConnection is not null && hubConnection.State == HubConnectionState.Connected)
         {
-            await hubConnection.SendAsync("SendPauseVideoGrupo", groupName); // Chama o método do Hub específico para o grupo
-            Console.WriteLine($"[Gerenciamento] Comando de Pausar/Play enviado para o grupo '{groupName}'.");
+            bool previousPaused = grupo.IsPaused;
+            bool nextPaused = !previousPaused;
+            grupo.IsPaused = nextPaused;
+            await _playbackState.SetPausedAsync(groupName, nextPaused);
+            NotifyStateChanged();
 
+            try
+            {
+                await hubConnection.SendAsync("SendPauseVideoGrupo", groupName); // Chama o método do Hub específico para o grupo
+                Console.WriteLine($"[Gerenciamento] Comando de {(grupo.IsPaused ? "Pausar" : "Play")} enviado para o grupo '{groupName}'.");
+            }
+            catch (Exception ex)
+            {
+                grupo.IsPaused = previousPaused;
+                await _playbackState.SetPausedAsync(groupName, previousPaused);
+                NotifyStateChanged();
+                Console.WriteLine($"[Gerenciamento] Erro ao enviar Pausar/Play para o grupo '{groupName}': {ex.Message}");
+            }
         }
     }
 
@@ -329,9 +426,21 @@ public partial class GerenciamentoViewModel : ViewModelBase
 
     public async Task RestartVideoForGroup(string groupName) // Renomeado e agora recebe groupName
     {
+        GrupoModel? grupo = Grupos.FirstOrDefault(g => g.Nome.Equals(groupName, StringComparison.OrdinalIgnoreCase));
+        if (grupo is null || grupo.Video is null)
+        {
+            return;
+        }
+
         if (hubConnection is not null && hubConnection.State == HubConnectionState.Connected)
         {
             await hubConnection.SendAsync("SendRestartVideoInGroup", groupName); // Chama o método do Hub específico para o grupo
+            if (grupo.IsPaused)
+            {
+                grupo.IsPaused = false;
+                NotifyStateChanged();
+            }
+            await _playbackState.SetPausedAsync(groupName, false);
             Console.WriteLine($"[Gerenciamento] Comando de Reiniciar enviado para o grupo '{groupName}'.");
         }
     }
@@ -350,6 +459,7 @@ public partial class GerenciamentoViewModel : ViewModelBase
             Grupos.Remove(grupo);
 
         }
+        _ = _playbackState.RemoveGroupAsync(nomeGrupo);
         NotifyStateChanged();
     }
     private void ReceiveVideo(VideoFileResponse video)
@@ -365,6 +475,14 @@ public partial class GerenciamentoViewModel : ViewModelBase
             Videos.Remove(video);
 
         }
+
+        foreach (GrupoModel grupo in Grupos.Where(g => g.Video is not null && g.Video.Id == videoId))
+        {
+            grupo.Video = null;
+            grupo.IsPaused = false;
+            _ = _playbackState.SetPausedAsync(grupo.Nome, false);
+        }
+
         NotifyStateChanged();
 
     }
@@ -374,6 +492,12 @@ public partial class GerenciamentoViewModel : ViewModelBase
 
     public async ValueTask DisposeAsync()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         if (hubConnection is not null)
         {
             try

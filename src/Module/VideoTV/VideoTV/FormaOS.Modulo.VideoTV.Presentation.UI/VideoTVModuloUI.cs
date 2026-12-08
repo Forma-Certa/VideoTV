@@ -7,6 +7,7 @@ public static class VideoTVModuloUI
     public static IServiceCollection AddVideoTVModuloUI(this IServiceCollection services)
     {
         services.AddTransient<ApiVideoTVServices>();
+        services.AddScoped<GroupPlaybackStateService>();
         services.AddTransient<INavigationService, NavigationServices>();
         services.AddTransient<DashboardViewModel>();
         services.AddSingleton(new HomeDashboardRegistration(typeof(DashboardView)));

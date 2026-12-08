@@ -12,6 +12,7 @@ namespace FormaOS.Modulo.VideoTV.Presentation.UI.Dashboard;
 public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
 {
     private readonly ApiVideoTVServices _apiClient;
+    private readonly GroupPlaybackStateService _playbackState;
     private readonly NavigationManager _navigation;
     private readonly IJSRuntime _jsRuntime;
     private readonly HubConnection _hubConnection;
@@ -30,8 +31,9 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
     public ObservableCollection<VideoModel> Videos { get; } = [];
 
     public int TotalGrupos => Grupos.Count;
-    public int GruposNoAr => Grupos.Count(g => g.Video is not null);
-    public int GruposAguardando => TotalGrupos - GruposNoAr;
+    public int GruposRodando => Grupos.Count(g => g.Video is not null && !g.IsPaused);
+    public int GruposPausados => Grupos.Count(g => g.Video is not null && g.IsPaused);
+    public int GruposAguardando => Grupos.Count(g => g.Video is null);
     public int TotalVideos => Videos.Count;
     public int VideosUltimos7Dias => Videos.Count(v => NormalizeUtc(v.Data) >= DateTime.UtcNow.AddDays(-7));
     public long TotalBytes => Videos.Sum(v => v.FileSize);
@@ -41,18 +43,23 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
 
     public IReadOnlyList<GrupoModel> GruposOrdenados =>
         Grupos
-            .OrderByDescending(g => g.Video is not null)
+            .OrderByDescending(g => g.Video is not null && !g.IsPaused)
+            .ThenByDescending(g => g.Video is not null && g.IsPaused)
             .ThenBy(g => g.Nome, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
     public DashboardViewModel(
         ApiVideoTVServices apiClient,
+        GroupPlaybackStateService playbackState,
         NavigationManager navigation,
         IJSRuntime jsRuntime)
     {
         _apiClient = apiClient;
+        _playbackState = playbackState;
         _navigation = navigation;
         _jsRuntime = jsRuntime;
+
+        _playbackState.OnChanged += OnPlaybackStateChanged;
 
         _hubConnection = new HubConnectionBuilder()
             .WithUrl(apiClient.UrlHub)
@@ -65,12 +72,17 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
         _hubConnection.On<Guid>("ReceiveRemoverVideo", ReceiveRemoverVideo);
         _hubConnection.On<string?, VideoFileResponse>("ReceiveAtualizarGrupo", ReceiveAtualizarGrupo);
         _hubConnection.On<string, VideoFileResponse>("VideoSentToGroup", UpdateGroupLastVideo);
+        _hubConnection.On<string, bool>("ReceivePauseStateChanged", ReceivePauseStateChanged);
+        _hubConnection.Reconnected += async _ => await LoadDataAsync();
     }
 
     public string UrlExibicao(Guid videoId) => _apiClient.UrlExibicao(videoId);
 
-    public int ContarGruposComVideo(Guid videoId) =>
-        Grupos.Count(g => g.Video is not null && g.Video.Id == videoId);
+    public int ContarGruposRodandoVideo(Guid videoId) =>
+        Grupos.Count(g => g.Video is not null && g.Video.Id == videoId && !g.IsPaused);
+
+    public int ContarGruposPausadosVideo(Guid videoId) =>
+        Grupos.Count(g => g.Video is not null && g.Video.Id == videoId && g.IsPaused);
 
     public override async Task OnInitializedAsync()
     {
@@ -120,6 +132,7 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
 
         try
         {
+            await _playbackState.InitializeAsync();
             Task<ListaVideosFileResponse> videosTask = _apiClient.ObterVideos();
             Task<ListaGrupoResponse> gruposTask = _apiClient.ObterGrupos();
 
@@ -140,9 +153,12 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
             Grupos.Clear();
             if (gruposResponse?.Grupos is not null)
             {
+                await _playbackState.SyncFromServerAsync(gruposResponse.Grupos);
                 foreach (GrupoResponse grupo in gruposResponse.Grupos)
                 {
-                    Grupos.Add(grupo);
+                    GrupoModel grupoModel = grupo;
+                    grupoModel.IsPaused = grupoModel.Video is not null && (grupo.IsPaused ?? _playbackState.IsPaused(grupo.Nome));
+                    Grupos.Add(grupoModel);
                 }
             }
 
@@ -160,11 +176,36 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
         }
     }
 
+    private void OnPlaybackStateChanged()
+    {
+        foreach (GrupoModel grupo in Grupos)
+        {
+            grupo.IsPaused = grupo.Video is not null && _playbackState.IsPaused(grupo.Nome);
+        }
+
+        LastUpdated = DateTime.Now;
+        NotifyStateChanged();
+    }
+
+    private void ReceivePauseStateChanged(string nomeGrupo, bool isPaused)
+    {
+        GrupoModel? grupo = Grupos.FirstOrDefault(g => g.Nome.Equals(nomeGrupo, StringComparison.OrdinalIgnoreCase));
+        if (grupo is not null)
+        {
+            grupo.IsPaused = grupo.Video is not null && isPaused;
+            _ = _playbackState.SetPausedAsync(nomeGrupo, grupo.IsPaused);
+            LastUpdated = DateTime.Now;
+            NotifyStateChanged();
+        }
+    }
+
     private void ReceiveNovoGrupo(GrupoResponse grupo)
     {
         if (!Grupos.Any(x => x.Nome.Equals(grupo.Nome, StringComparison.OrdinalIgnoreCase)))
         {
-            Grupos.Add(grupo);
+            GrupoModel grupoModel = grupo;
+            grupoModel.IsPaused = grupoModel.Video is not null && (grupo.IsPaused ?? _playbackState.IsPaused(grupo.Nome));
+            Grupos.Add(grupoModel);
             LastUpdated = DateTime.Now;
             NotifyStateChanged();
         }
@@ -176,6 +217,7 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
         if (grupo is not null)
         {
             Grupos.Remove(grupo);
+            _ = _playbackState.RemoveGroupAsync(nomeGrupo);
             LastUpdated = DateTime.Now;
             NotifyStateChanged();
         }
@@ -202,6 +244,8 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
         foreach (GrupoModel grupo in Grupos.Where(g => g.Video is not null && g.Video.Id == videoId))
         {
             grupo.Video = null;
+            grupo.IsPaused = false;
+            _ = _playbackState.SetPausedAsync(grupo.Nome, false);
         }
 
         LastUpdated = DateTime.Now;
@@ -216,9 +260,11 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
             return;
         }
 
+        _ = _playbackState.ClearAllAsync();
         foreach (GrupoModel grupo in Grupos)
         {
             grupo.Video = response;
+            grupo.IsPaused = false;
         }
 
         LastUpdated = DateTime.Now;
@@ -231,6 +277,8 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
         if (grupo is not null)
         {
             grupo.Video = response;
+            grupo.IsPaused = false;
+            _ = _playbackState.SetPausedAsync(groupName, false);
             LastUpdated = DateTime.Now;
             NotifyStateChanged();
         }
@@ -249,6 +297,7 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
         }
 
         _disposed = true;
+        _playbackState.OnChanged -= OnPlaybackStateChanged;
         try
         {
             await _hubConnection.DisposeAsync();

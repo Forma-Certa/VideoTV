@@ -35,6 +35,7 @@ public static class VideoTVModulo
                  .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
 
         services.AddSingleton<IArquivoServices, ArquivoService>();
+        services.AddSingleton<IGrupoPlaybackStateStore, GrupoPlaybackStateStore>();
         services.AddTransient<IVideoRepositorio, VideoRepositorio>();
         services.AddTransient<IGrupoRepositorio, GrupoRepositorio>();
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<VideoTVDbContext>());

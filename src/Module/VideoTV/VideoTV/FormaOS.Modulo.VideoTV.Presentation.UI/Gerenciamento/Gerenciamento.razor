@@ -1,22 +1,24 @@
 ﻿@page "/gerenciamentoVideo"
 
+@using System.Collections.Generic
 @using System.IO
+@using System.Linq
+@using System.Threading.Tasks
 @using FormaOS.Common.Presentation.UI.Pages
 @using FormaOS.Modulo.VideoTV.Application.Share
-@using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.SignalR.Client
 @using Microsoft.JSInterop
-@using Syncfusion.Blazor.Navigations
 @using Syncfusion.Blazor.Buttons
 @using Syncfusion.Blazor.Inputs
-@using Microsoft.AspNetCore.SignalR.Client
+@using Syncfusion.Blazor.Navigations
 @using Syncfusion.Blazor.Popups
-@using System.Linq
-@using System.Collections.Generic
 
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
+@implements IAsyncDisposable
 @attribute [ViewModelKey(nameof(GerenciamentoViewModel))]
 @inherits MvvmComponentBase<GerenciamentoViewModel>
 
@@ -119,9 +121,9 @@
                                     <source src="@ViewModel.UrlExibicao(group.Video.Id)" type="video/mp4" />
                                     Seu navegador não suporta a tag de vídeo.
                                 </video>
-                                <span class="screen-badge badge-live">
-                                    <span class="live-dot" aria-hidden="true"></span>
-                                    No ar
+                                <span class="screen-badge @(group.IsPaused ? "badge-paused" : "badge-live")">
+                                    <span class="@(group.IsPaused ? "paused-dot" : "live-dot")" aria-hidden="true"></span>
+                                    @(group.IsPaused ? "Pausado" : "Rodando")
                                 </span>
                                 @if (isNewVideo)
                                 {
@@ -151,19 +153,31 @@
 
                             <div class="tv-controls-row">
                                 <button type="button"
-                                        class="btn-soft"
-                                        title="Pausar ou retomar vídeo"
-                                        @onclick="() => ViewModel.PausePlayVideoForGroup(group.Nome)">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                        <polygon points="5 4 13 12 5 20 5 4" />
-                                        <line x1="17" y1="5" x2="17" y2="19" />
-                                    </svg>
-                                    <span>Pausar / Play</span>
+                                class="btn-soft @(group.IsPaused ? "is-paused" : string.Empty)"
+                                disabled="@(!hasVideo)"
+                                title="@(group.IsPaused ? "Retomar reprodução" : "Pausar vídeo")"
+                                @onclick="async () => await ViewModel.PausePlayVideoForGroup(group.Nome)">
+                                    @if (group.IsPaused)
+                                    {
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                            <polygon points="6 4 20 12 6 20 6 4" />
+                                        </svg>
+                                        <span>Play</span>
+                                    }
+                                    else
+                                    {
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                            <rect x="6" y="4" width="4" height="16" rx="1" />
+                                            <rect x="14" y="4" width="4" height="16" rx="1" />
+                                        </svg>
+                                        <span>Pausar</span>
+                                    }
                                 </button>
                                 <button type="button"
-                                        class="btn-soft"
-                                        title="Reiniciar vídeo do início"
-                                        @onclick="() => ViewModel.RestartVideoForGroup(group.Nome)">
+                                class="btn-soft"
+                                disabled="@(!hasVideo)"
+                                title="Reiniciar vídeo do início"
+                                @onclick="async () => await ViewModel.RestartVideoForGroup(group.Nome)">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <polyline points="1 4 1 10 7 10" />
                                         <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
@@ -174,8 +188,8 @@
 
                             <div class="tv-footer-row">
                                 <button type="button"
-                                        class="btn-brand-soft"
-                                        @onclick="() => ViewModel.OpenPlayerLink(group.Nome)">
+                                class="btn-brand-soft"
+                                @onclick="() => ViewModel.OpenPlayerLink(group.Nome)">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                                         <polyline points="15 3 21 3 21 9" />
@@ -184,10 +198,10 @@
                                     <span>Abrir Player</span>
                                 </button>
                                 <button type="button"
-                                        class="btn-danger-ghost"
-                                        title="Remover grupo"
-                                        aria-label="Remover grupo @group.Nome"
-                                        @onclick="async () => await RemoverGrupo(group.Nome)">
+                                class="btn-danger-ghost"
+                                title="Remover grupo"
+                                aria-label="Remover grupo @group.Nome"
+                                @onclick="() => ViewModel.AbrirConfirmacaoRemocaoGrupoCommand.Execute(group.Nome)">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <polyline points="3 6 5 6 21 6" />
                                         <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
@@ -253,8 +267,8 @@
 
                             <div class="media-actions">
                                 <button type="button"
-                                        class="btn-brand full-width"
-                                        @onclick="() => ViewModel.AbrirDialogoCommand.Execute(video)">
+                                class="btn-brand full-width"
+                                @onclick="() => ViewModel.AbrirDialogoCommand.Execute(video)">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <line x1="22" y1="2" x2="11" y2="13" />
                                         <polygon points="22 2 15 22 11 13 2 9 22 2" />
@@ -264,9 +278,9 @@
 
                                 <div class="media-actions-row">
                                     <button type="button"
-                                            class="btn-success-soft"
-                                            title="Transmitir este vídeo para todos os grupos"
-                                            @onclick="async () => await EnviarVideoParaTodos(video.Id)">
+                                    class="btn-success-soft"
+                                    title="Transmitir este vídeo para todos os grupos"
+                                    @onclick="async () => await EnviarVideoParaTodos(video.Id)">
                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
                                             <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
@@ -277,10 +291,10 @@
                                         <span>Para Todos</span>
                                     </button>
                                     <button type="button"
-                                            class="btn-danger-ghost"
-                                            title="Excluir vídeo"
-                                            aria-label="Excluir vídeo @displayName"
-                                            @onclick="async () => await ViewModel.DeletarVideoCommand.ExecuteAsync(video.Id)">
+                                    class="btn-danger-ghost"
+                                    title="Excluir vídeo"
+                                    aria-label="Excluir vídeo @displayName"
+                                    @onclick="async () => await ViewModel.DeletarVideoCommand.ExecuteAsync(video.Id)">
                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <polyline points="3 6 5 6 21 6" />
                                             <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
@@ -313,54 +327,189 @@
     </section>
 </div>
 
-<SfDialog @bind-Visible="ViewModel.IsGroupSelectionDialogVisible"
-          Width="420px"
-          ShowCloseIcon="true"
-          IsModal="true"
-          Target="#app">
-    <DialogTemplates>
-        <Header>
-            Selecionar Grupo para Enviar Vídeo
-        </Header>
-        <Content>
-            @if (ViewModel.Grupos.Any())
-            {
-                <div class="dialog-group-list">
-                    @foreach (var group in ViewModel.Grupos.Select(g => g.Nome).ToList())
+@if (ViewModel.IsGroupSelectionDialogVisible)
+{
+    <div class="group-modal-backdrop"
+         role="presentation"
+         @onclick="() => ViewModel.FecharDialogoCommand.Execute(null)"
+         @onkeydown="HandleModalKeyDown"
+         tabindex="-1">
+        <div class="group-modal"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="group-modal-title"
+             @onclick:stopPropagation="true">
+            <div class="group-modal-header">
+                <div class="group-modal-heading">
+                    <h4 id="group-modal-title" class="group-modal-title">Enviar vídeo para grupo</h4>
+                    @if (ViewModel.VideoSelecionado is not null)
                     {
-                        <button type="button"
-                                class="dialog-group-item"
-                                @onclick="async () => await ViewModel.EnviarVideoGrupoCommand.ExecuteAsync(group)">
-                            <span class="dialog-group-left">
-                                <span class="dialog-group-icon" aria-hidden="true">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="2" y="4" width="20" height="14" rx="2" />
-                                        <line x1="8" y1="21" x2="16" y2="21" />
-                                        <line x1="12" y1="18" x2="12" y2="21" />
-                                    </svg>
-                                </span>
-                                <span class="dialog-group-name">@group</span>
-                            </span>
-                            <span class="dialog-group-cta">Transmitir</span>
-                        </button>
+                        var selectedName = Path.GetFileNameWithoutExtension(ViewModel.VideoSelecionado.FileName);
+                        <p class="group-modal-subtitle" title="@selectedName">@selectedName</p>
                     }
                 </div>
-            }
-            else
-            {
-                <p class="dialog-empty-text">Nenhum grupo ativo para enviar.</p>
-            }
-        </Content>
-    </DialogTemplates>
-    <DialogButtons>
-        <DialogButton Content="Cancelar" OnClick="() => ViewModel.FecharDialogoCommand.Execute(null)" />
-    </DialogButtons>
-</SfDialog>
+                <button type="button"
+                        class="group-modal-close"
+                        aria-label="Fechar"
+                        @onclick="() => ViewModel.FecharDialogoCommand.Execute(null)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="group-modal-body">
+                @if (ViewModel.Grupos.Any())
+                {
+                    <div class="dialog-group-list">
+                        @foreach (var group in ViewModel.Grupos.ToList())
+                        {
+                            var currentVideoName = !string.IsNullOrEmpty(group.Video?.FileName)
+                                ? Path.GetFileNameWithoutExtension(group.Video.FileName)
+                                : null;
+
+                            <button type="button"
+                                    class="dialog-group-item"
+                                    @onclick="async () => await ViewModel.EnviarVideoGrupoCommand.ExecuteAsync(group.Nome)">
+                                <span class="dialog-group-left">
+                                    <span class="dialog-group-icon" aria-hidden="true">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="2" y="4" width="20" height="14" rx="2" />
+                                            <line x1="8" y1="21" x2="16" y2="21" />
+                                            <line x1="12" y1="18" x2="12" y2="21" />
+                                        </svg>
+                                    </span>
+                                    <span class="dialog-group-meta">
+                                        <span class="dialog-group-name">@group.Nome</span>
+                                        <span class="dialog-group-current">
+                                            @(currentVideoName is not null ? $"Atual: {currentVideoName}" : "Sem vídeo em exibição")
+                                        </span>
+                                    </span>
+                                </span>
+                                <span class="dialog-group-cta">Transmitir</span>
+                            </button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="dialog-empty-text">Nenhum grupo ativo para enviar.</p>
+                }
+            </div>
+
+            <div class="group-modal-footer">
+                <button type="button"
+                        class="btn-soft"
+                        @onclick="() => ViewModel.FecharDialogoCommand.Execute(null)">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (ViewModel.IsDeleteGroupDialogVisible && !string.IsNullOrEmpty(ViewModel.GrupoParaRemover))
+{
+    <div class="group-modal-backdrop"
+         role="presentation"
+         @onclick="() => ViewModel.FecharConfirmacaoRemocaoGrupoCommand.Execute(null)"
+         @onkeydown="HandleDeleteModalKeyDown"
+         tabindex="-1">
+        <div class="group-modal delete-confirm-modal"
+             role="alertdialog"
+             aria-modal="true"
+             aria-labelledby="delete-group-modal-title"
+             aria-describedby="delete-group-modal-desc"
+             @onclick:stopPropagation="true">
+            <div class="group-modal-header">
+                <div class="delete-modal-header-main">
+                    <span class="delete-modal-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                            <path d="M10 11v6" />
+                            <path d="M14 11v6" />
+                            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                        </svg>
+                    </span>
+                    <div class="group-modal-heading">
+                        <h4 id="delete-group-modal-title" class="group-modal-title">Remover grupo</h4>
+                        <p class="group-modal-subtitle">Esta ação não pode ser desfeita</p>
+                    </div>
+                </div>
+                <button type="button"
+                        class="group-modal-close"
+                        aria-label="Fechar"
+                        disabled="@ViewModel.IsRemovingGroup"
+                        @onclick="() => ViewModel.FecharConfirmacaoRemocaoGrupoCommand.Execute(null)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="group-modal-body">
+                <p id="delete-group-modal-desc" class="delete-confirm-text">
+                    Tem certeza que deseja remover o grupo <strong class="delete-confirm-group-name">@ViewModel.GrupoParaRemover</strong>?
+                    As TVs conectadas a este grupo serão desconectadas da exibição atual.
+                </p>
+            </div>
+
+            <div class="group-modal-footer delete-modal-footer">
+                <button type="button"
+                        class="btn-soft"
+                        disabled="@ViewModel.IsRemovingGroup"
+                        @onclick="() => ViewModel.FecharConfirmacaoRemocaoGrupoCommand.Execute(null)">
+                    Cancelar
+                </button>
+                <button type="button"
+                        class="btn-danger-solid"
+                        disabled="@ViewModel.IsRemovingGroup"
+                        @onclick="ConfirmarRemocaoGrupo">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                        <path d="M10 11v6" />
+                        <path d="M14 11v6" />
+                        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                    </svg>
+                    <span>@(ViewModel.IsRemovingGroup ? "Removendo..." : "Remover grupo")</span>
+                </button>
+            </div>
+        </div>
+    </div>
+}
 
 <ToastCustomComponent @ref="SfToast" ToastBuilder="@ViewModel.ToastBuilder" ToastTimeout="5000" />
 
 @code {
     internal ToastCustomComponent SfToast = new();
+
+    private void HandleModalKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            ViewModel.FecharDialogoCommand.Execute(null);
+        }
+    }
+
+    private void HandleDeleteModalKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            ViewModel.FecharConfirmacaoRemocaoGrupoCommand.Execute(null);
+        }
+    }
+
+    private async Task ConfirmarRemocaoGrupo()
+    {
+        if (!string.IsNullOrEmpty(ViewModel.GrupoParaRemover))
+        {
+            await RemoverGrupo(ViewModel.GrupoParaRemover);
+        }
+    }
 
     private async Task OnChange(UploadChangeEventArgs args)
     {
@@ -410,4 +559,6 @@
         }
         return string.Format("{0:0.#} {1}", dblSByte, Suffix[i]);
     }
+
+    public ValueTask DisposeAsync() => ViewModel.DisposeAsync();
 }
