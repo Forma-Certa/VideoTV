@@ -1,57 +1,57 @@
-﻿@inherits MvvmComponentBase<AppBarFormaViewModel>
+﻿@implements IDisposable
+@inherits MvvmComponentBase<AppBarFormaViewModel>
 
-<section class="bg-gray-50 dark:bg-gray-950">
-    <div>
-            <SfAppBar CssClass="theme-header">
-                <div>
-                    <div class="flex items-center">
-                        <img class="e-image" src="_content/FormaOS.Common.Presentation.UI/img/logoformav1.png"  alt="formaos" />
-                    <span style="color:rgba(var(--color-sf-on-primary)); font-weight:bold;">FormaOS</span>
-                    </div>
-                    <div class="e-appbar-spacer"></div>
-                    <h2>@ViewModel.TituloPagina</h2>
-                <div class="e-appbar-spacer"></div>
-                    <div class="d-flex">
-
-                        <SfButton CssClass="e-icons e-search hidden sm:block lg:hidden mr-2.5 e-flat" Type="button" aria-label="search" role="button"></SfButton>
-                        <div class="border border-gray-200 dark:border-gray-600 h-7 hidden sm:block mx-2"></div>
-                        <div class="relative w-8 h-8">
-                            <SfButton CssClass="sf-icon-notification-bell-02 leading-3 text-base mr-2.5 e-flat" OnClick="@(() => IsDialogVisible = !IsDialogVisible)" Type="button" aria-label="notification" role="button"></SfButton>
-                            <span class="e-badge e-badge-danger e-badge-notification e-badge-overlap e-badge-circle mt-1 mr-2">4</span>
-                        </div>
-                        <div class="border border-gray-200 dark:border-gray-600 h-7 hidden sm:block mx-2"></div>
-                        <SfButton Type="button" aria-label="grid view" role="button"></SfButton>
-                        <CultureSwitcher />
-                    </div>
-                </div>
-            </SfAppBar>
-            <PainelNotificacao IsDialogVisible="@IsDialogVisible"></PainelNotificacao>
+<header class="app-navbar" role="banner">
+    <div class="app-navbar-left">
+        <a class="app-navbar-logo" href="" title="Início">
+            <img src="_content/FormaOS.Common.Presentation.UI/img/logoformav1.png" alt="Logo" />
+        </a>
+        <span class="app-navbar-divider" aria-hidden="true"></span>
+        <div class="app-navbar-heading">
+            <h1 class="app-navbar-title">@CurrentTitle</h1>
         </div>
-</section>
-<style>
-    .sf-view {
-        bottom: 0;
-        left: 0;
-        overflow: hidden;
-        position: absolute;
-        right: 0;
-        top: 0;
-    }
-</style>
+    </div>
+</header>
 
 @code
 {
-    public bool IsDialogVisible { get; set; }
     [Inject]
     private NavigationManager NavigationManager { get; set; } = null!;
-
-
 
     [Parameter]
     public EventCallback<MouseEventArgs> AbrirMenu { get; set; }
 
+    private string CurrentTitle =>
+        !string.IsNullOrWhiteSpace(ViewModel.TituloPagina)
+            ? ViewModel.TituloPagina
+            : ResolveTitleFromRoute(NavigationManager.Uri);
 
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
 
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        ViewModel.TituloPagina = ResolveTitleFromRoute(e.Location);
+        InvokeAsync(StateHasChanged);
+    }
 
+    private string ResolveTitleFromRoute(string uri)
+    {
+        var relative = NavigationManager.ToBaseRelativePath(uri).Trim('/').ToLowerInvariant();
+        return relative switch
+        {
+            "" => "Home",
+            "gerenciamentovideo" => "Gerenciamento",
+            _ => "VideoTV"
+        };
+    }
 
+    public new void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+        base.Dispose();
+    }
 }

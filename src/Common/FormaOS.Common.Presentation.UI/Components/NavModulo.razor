@@ -1,103 +1,78 @@
 @using Blazing.Mvvm.Components
 @using Blazing.Mvvm.Components.Routing
 @using FormaOS.Common.Presentation.UI.Authorization
+@using FormaOS.Common.Presentation.UI.Pages
 @using FormaOS.Common.Presentation.UI.Services
+@using Microsoft.AspNetCore.Components.Routing
 
 @inherits MvvmComponentBase<NavModuloViewModel>
-<div >
 
-    @if (Item.Permissao is not null)
-    {
-        <PermissionView Permissions="@Item.Permissao">
-            @if (Item.NavigationItems is null)
-            {
-                <div class="text-base font-normal pl-2">
-                <MvvmKeyNavLink @onclick="() => ViewModel.EnviarNotificacaoTituloCommand.Execute(Item.Menu)" NavigationKey="@Item.ViewModel">
-                   <span class="e-icons e-user-defined" aria-hidden="true"/><span style="color:#616161; font-size:medium"> @Item.Menu</span>
-                </MvvmKeyNavLink>
-                </div>
-            }
-            else
-            {
-                <SfAccordion class="!border-0 bg-transparent" ExpandMode="ExpandMode.Single">
-                    <AccordionItems >
-
-                        <AccordionItem>
-                            <HeaderTemplate>
-                                <span class="e-icons e-settings"></span><span class="text-base font-normal"  style="color:#616161; font-size:medium; font-weight:700">@Item.Menu</span>
-                            </HeaderTemplate>
-
-                         
-                            <ContentTemplate>
-                                @foreach (var subItem in Item.NavigationItems)
-                                {
-
-                                        <NavModulo Item="@subItem"></NavModulo>
-                                    
-                                }
-                            </ContentTemplate>
-                        </AccordionItem>
-                    </AccordionItems>
-                </SfAccordion>
-            }
-        </PermissionView>
-    }
-    else
-    {
-        @if (Item.NavigationItems is null)
-        {
-          
-            <MvvmKeyNavLink class="nav-link" ActiveClass="" @onclick="() => ViewModel.EnviarNotificacaoTituloCommand.Execute(Item.Menu)" NavigationKey="@Item.ViewModel">
-                        <span class="e-icons e-home"></span><span style="color:#616161; font-size:medium"> @Item.Menu</span>
-
-               
-            </MvvmKeyNavLink>
-              
-        }
-        else
-        {
-            <SfAccordion class="!border-0 bg-transparent" ExpandMode="ExpandMode.Single">
-                <AccordionItems>
-
-                    <AccordionItem class="!border-0 bg-transparent">
-                        <HeaderTemplate>
-                            <span class="e-icons e-filemanager" aria-hidden="true"></span><span class="ms-4" style="color:#616161; font-size:medium; font-weight:700"> @Item.Menu</span>
-                        </HeaderTemplate>
-
-                        <ContentTemplate>
-                            @foreach (var subItem in Item.NavigationItems)
-                            {
-                                <NavModulo Item="@subItem"></NavModulo>
-                            }
-                        </ContentTemplate>
-                    </AccordionItem>
-                </AccordionItems>
-            </SfAccordion>
-        }
-    }
-
-</div>
-<style>
-
-    .e-icons{
-        color:#616161;
-        font-size:28px;
-        font-weight:500;
-
-    }
-    .e-accordion {
-    background: transparent;
-    border: 0px;
-    border-radius: 0px;
+@if (Item.Permissao is not null)
+{
+    <PermissionView Permissions="@Item.Permissao">
+        @RenderNavigationItem
+    </PermissionView>
 }
-.title {
-    font-size: 20px;
+else
+{
+    @RenderNavigationItem
 }
-</style>
+
 @code
 {
     [Parameter, EditorRequired]
     public INavigationItem Item { get; set; } = default!;
 
+    [Parameter]
+    public bool IsCollapsed { get; set; }
 
+    private NavLinkMatch LinkMatch =>
+        string.Equals(Item.ViewModel, nameof(IndexViewModel), StringComparison.Ordinal)
+            ? NavLinkMatch.All
+            : NavLinkMatch.Prefix;
+
+    private RenderFragment RenderNavigationItem => @<div class="nav-item-wrapper">
+        @if (Item.NavigationItems is null)
+        {
+            <MvvmKeyNavLink class="@($"sidebar-nav-link {(IsCollapsed ? "is-collapsed" : "is-expanded")}")"
+                            ActiveClass="active"
+                            Match="@LinkMatch"
+                            NavigationKey="@Item.ViewModel"
+                            title="@Item.Menu"
+                            aria-label="@Item.Menu"
+                            @onclick="() => ViewModel.EnviarNotificacaoTituloCommand.Execute(Item.Menu)">
+                <span class="sidebar-nav-icon" aria-hidden="true">
+                    @RenderIcon(Item.Icone)
+                </span>
+                <span class="sidebar-nav-label">@Item.Menu</span>
+            </MvvmKeyNavLink>
+        }
+        else
+        {
+            foreach (var subItem in Item.NavigationItems)
+            {
+                <NavModulo Item="@subItem" IsCollapsed="@IsCollapsed" />
+            }
+        }
+    </div>;
+
+    private static RenderFragment RenderIcon(string? icon) => icon?.ToLowerInvariant() switch
+    {
+        "home" => @<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5L12 3l9 7.5" />
+            <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+        </svg>,
+        "tv" => @<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="14" rx="2" />
+            <polygon points="10 8.5 15 11 10 13.5 10 8.5" fill="currentColor" stroke="none" />
+            <line x1="8" y1="21" x2="16" y2="21" />
+            <line x1="12" y1="18" x2="12" y2="21" />
+        </svg>,
+        _ => @<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+    };
 }

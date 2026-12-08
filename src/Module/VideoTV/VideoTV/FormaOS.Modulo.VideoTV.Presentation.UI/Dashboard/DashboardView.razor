@@ -1,0 +1,421 @@
+@using System.Globalization
+@using Blazing.Mvvm.Components
+@using FormaOS.Modulo.VideoTV.Presentation.UI.Models
+@implements IAsyncDisposable
+@inherits MvvmComponentBase<DashboardViewModel>
+
+<div class="dashboard-page">
+    <!-- Hero / Page Header -->
+    <div class="dashboard-header">
+        <div>
+            <h2 class="dashboard-title">Visão Geral</h2>
+            <p class="dashboard-subtitle">
+                Acompanhe o status das TVs, grupos ativos e os últimos vídeos enviados.
+                @if (ViewModel.LastUpdated is not null)
+                {
+                    <span class="dashboard-updated">· Atualizado às @ViewModel.LastUpdated.Value.ToString("HH:mm:ss")</span>
+                }
+            </p>
+        </div>
+
+        <div class="dashboard-actions">
+            <button type="button"
+                    class="dash-btn dash-btn-secondary"
+                    disabled="@ViewModel.IsLoading"
+                    @onclick="() => ViewModel.RecarregarDadosCommand.ExecuteAsync(null)">
+                <svg class="@(ViewModel.IsLoading ? "spin" : string.Empty)" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="23 4 23 10 17 10" />
+                    <polyline points="1 20 1 14 7 14" />
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                </svg>
+                <span>@(ViewModel.IsLoading ? "Atualizando..." : "Atualizar")</span>
+            </button>
+
+            <button type="button"
+                    class="dash-btn dash-btn-primary"
+                    @onclick="() => ViewModel.IrParaGerenciamentoCommand.Execute(null)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2" y="4" width="20" height="14" rx="2" />
+                    <polygon points="10 8.5 15 11 10 13.5 10 8.5" fill="currentColor" stroke="none" />
+                    <line x1="8" y1="21" x2="16" y2="21" />
+                    <line x1="12" y1="18" x2="12" y2="21" />
+                </svg>
+                <span>Gerenciar TVs e Vídeos</span>
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(ViewModel.ErrorMessage))
+    {
+        <div class="dashboard-alert" role="alert">
+            <div class="dashboard-alert-text">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                <span>@ViewModel.ErrorMessage</span>
+            </div>
+            <button type="button"
+                    class="dash-btn dash-btn-secondary dash-btn-sm"
+                    @onclick="() => ViewModel.RecarregarDadosCommand.ExecuteAsync(null)">
+                Tentar novamente
+            </button>
+        </div>
+    }
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid" aria-label="Indicadores principais">
+        <article class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Grupos de TV</span>
+                <span class="kpi-icon kpi-icon-orange" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="4" width="20" height="14" rx="2" />
+                        <line x1="8" y1="21" x2="16" y2="21" />
+                        <line x1="12" y1="18" x2="12" y2="21" />
+                    </svg>
+                </span>
+            </div>
+            <div class="kpi-value">@(ViewModel.IsLoading ? "—" : ViewModel.TotalGrupos.ToString())</div>
+            <div class="kpi-meta">
+                @if (ViewModel.TotalGrupos == 0)
+                {
+                    <span>Nenhum grupo cadastrado</span>
+                }
+                else
+                {
+                    <span>@ViewModel.GruposAguardando aguardando vídeo</span>
+                }
+            </div>
+        </article>
+
+        <article class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">TVs no ar</span>
+                <span class="kpi-icon kpi-icon-green" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="2" fill="currentColor" />
+                        <path d="M16.24 7.76a6 6 0 0 1 0 8.49" />
+                        <path d="M7.76 16.24a6 6 0 0 1 0-8.49" />
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                        <path d="M4.93 19.07a10 10 0 0 1 0-14.14" />
+                    </svg>
+                </span>
+            </div>
+            <div class="kpi-value kpi-value-green">@(ViewModel.IsLoading ? "—" : ViewModel.GruposNoAr.ToString())</div>
+            <div class="kpi-meta">
+                @if (ViewModel.TotalGrupos == 0)
+                {
+                    <span>0% em exibição</span>
+                }
+                else
+                {
+                    var pct = (int)Math.Round(100.0 * ViewModel.GruposNoAr / ViewModel.TotalGrupos);
+                    <span>@pct% dos grupos exibindo agora</span>
+                }
+            </div>
+        </article>
+
+        <article class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Vídeos na biblioteca</span>
+                <span class="kpi-icon kpi-icon-blue" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="23 7 16 12 23 17 23 7" />
+                        <rect x="1" y="5" width="15" height="14" rx="2" />
+                    </svg>
+                </span>
+            </div>
+            <div class="kpi-value">@(ViewModel.IsLoading ? "—" : ViewModel.TotalVideos.ToString())</div>
+            <div class="kpi-meta">
+                @if (ViewModel.VideosUltimos7Dias > 0)
+                {
+                    <span>+@ViewModel.VideosUltimos7Dias @(ViewModel.VideosUltimos7Dias == 1 ? "enviado" : "enviados") nos últimos 7 dias</span>
+                }
+                else
+                {
+                    <span>Nenhum envio recente (7 dias)</span>
+                }
+            </div>
+        </article>
+
+        <article class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Armazenamento</span>
+                <span class="kpi-icon kpi-icon-purple" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <ellipse cx="12" cy="5" rx="9" ry="3" />
+                        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+                        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+                    </svg>
+                </span>
+            </div>
+            <div class="kpi-value">@(ViewModel.IsLoading ? "—" : FormatFileSize(ViewModel.TotalBytes))</div>
+            <div class="kpi-meta">
+                @if (ViewModel.TotalVideos > 0)
+                {
+                    <span>Média de @FormatFileSize(ViewModel.TotalBytes / ViewModel.TotalVideos) por vídeo</span>
+                }
+                else
+                {
+                    <span>Espaço ocupado pelos vídeos</span>
+                }
+            </div>
+        </article>
+    </section>
+
+    <!-- Main 2-column Dashboard Content -->
+    <div class="dashboard-content">
+        <!-- Left: Últimos vídeos enviados -->
+        <section class="dashboard-panel" aria-label="Últimos vídeos enviados">
+            <div class="panel-header">
+                <div class="panel-title-group">
+                    <h3 class="panel-title">Últimos vídeos enviados</h3>
+                    <span class="panel-badge">@ViewModel.UltimosVideos.Count de @ViewModel.TotalVideos</span>
+                </div>
+                <a class="panel-link" href="gerenciamentoVideo">
+                    <span>Ver todos</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                </a>
+            </div>
+
+            @if (ViewModel.IsLoading)
+            {
+                <div class="skeleton-list">
+                    @for (int i = 0; i < 4; i++)
+                    {
+                        <div class="skeleton-row">
+                            <div class="skeleton-thumb"></div>
+                            <div class="skeleton-lines">
+                                <div class="skeleton-line skeleton-line-lg"></div>
+                                <div class="skeleton-line skeleton-line-sm"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else if (!ViewModel.UltimosVideos.Any())
+            {
+                <div class="panel-empty">
+                    <div class="panel-empty-icon" aria-hidden="true">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="17 8 12 3 7 8" />
+                            <line x1="12" y1="3" x2="12" y2="15" />
+                        </svg>
+                    </div>
+                    <h4>Nenhum vídeo enviado ainda</h4>
+                    <p>Envie seu primeiro vídeo MP4 no Gerenciamento para começar a transmitir nas TVs.</p>
+                    <a class="dash-btn dash-btn-primary dash-btn-sm" href="gerenciamentoVideo">Ir para Gerenciamento</a>
+                </div>
+            }
+            else
+            {
+                <div class="recent-videos-list">
+                    @foreach (VideoModel video in ViewModel.UltimosVideos)
+                    {
+                        var gruposExibindo = ViewModel.ContarGruposComVideo(video.Id);
+                        var streamUrl = ViewModel.UrlExibicao(video.Id);
+
+                        <article class="recent-video-item" @key="video.Id">
+                            <div class="recent-video-thumb">
+                                <video muted playsinline preload="metadata">
+                                    <source src="@($"{streamUrl}#t=0.5")" type="video/mp4" />
+                                </video>
+                                <span class="thumb-format">MP4</span>
+                            </div>
+
+                            <div class="recent-video-info">
+                                <div class="recent-video-title-row">
+                                    <h4 class="recent-video-name" title="@video.FileName">@video.FileName</h4>
+                                    @if (gruposExibindo > 0)
+                                    {
+                                        <span class="live-chip">
+                                            <span class="live-dot"></span>
+                                            Em @gruposExibindo @(gruposExibindo == 1 ? "grupo" : "grupos")
+                                        </span>
+                                    }
+                                </div>
+
+                                <div class="recent-video-meta">
+                                    <span title="@FormatDateTime(video.Data)">
+                                        @FormatRelativeTime(video.Data) · @FormatDateTime(video.Data)
+                                    </span>
+                                    <span class="meta-sep">•</span>
+                                    <span>@FormatFileSize(video.FileSize)</span>
+                                </div>
+                            </div>
+
+                            <div class="recent-video-actions">
+                                <a class="icon-action-btn"
+                                   href="@streamUrl"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   title="Assistir vídeo">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                        <polygon points="6 4 20 12 6 20 6 4" />
+                                    </svg>
+                                    <span>Assistir</span>
+                                </a>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+
+        <!-- Right: Status dos grupos -->
+        <section class="dashboard-panel" aria-label="Status dos grupos de TV">
+            <div class="panel-header">
+                <div class="panel-title-group">
+                    <h3 class="panel-title">Status dos grupos</h3>
+                    <span class="panel-badge">@ViewModel.GruposNoAr/@ViewModel.TotalGrupos no ar</span>
+                </div>
+                <a class="panel-link" href="gerenciamentoVideo">
+                    <span>Configurar</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                </a>
+            </div>
+
+            @if (ViewModel.IsLoading)
+            {
+                <div class="skeleton-list">
+                    @for (int i = 0; i < 4; i++)
+                    {
+                        <div class="skeleton-group-row">
+                            <div class="skeleton-line skeleton-line-lg"></div>
+                            <div class="skeleton-line skeleton-line-sm"></div>
+                        </div>
+                    }
+                </div>
+            }
+            else if (!ViewModel.GruposOrdenados.Any())
+            {
+                <div class="panel-empty">
+                    <div class="panel-empty-icon" aria-hidden="true">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="4" width="20" height="14" rx="2" />
+                            <line x1="8" y1="21" x2="16" y2="21" />
+                            <line x1="12" y1="18" x2="12" y2="21" />
+                        </svg>
+                    </div>
+                    <h4>Nenhum grupo ativo</h4>
+                    <p>Crie um grupo de TVs para exibir seus vídeos em telas simultâneas.</p>
+                    <a class="dash-btn dash-btn-primary dash-btn-sm" href="gerenciamentoVideo">Criar grupo</a>
+                </div>
+            }
+            else
+            {
+                <div class="groups-status-list">
+                    @foreach (GrupoModel grupo in ViewModel.GruposOrdenados)
+                    {
+                        var isPlaying = grupo.Video is not null;
+
+                        <article class="group-status-item @(isPlaying ? "is-live" : string.Empty)" @key="grupo.Nome">
+                            <div class="group-status-main">
+                                <div class="group-status-head">
+                                    <span class="status-dot @(isPlaying ? "dot-live" : "dot-idle")" aria-hidden="true"></span>
+                                    <h4 class="group-status-name" title="@grupo.Nome">@grupo.Nome</h4>
+                                    <span class="status-pill @(isPlaying ? "pill-live" : "pill-idle")">
+                                        @(isPlaying ? "No ar" : "Aguardando")
+                                    </span>
+                                </div>
+
+                                <p class="group-status-video" title="@(grupo.Video?.FileName ?? "Nenhum vídeo em reprodução")">
+                                    @if (isPlaying)
+                                    {
+                                        <span>@grupo.Video!.FileName</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">Nenhum vídeo selecionado</span>
+                                    }
+                                </p>
+                            </div>
+
+                            <button type="button"
+                                    class="icon-action-btn"
+                                    title="Abrir player em nova aba"
+                                    @onclick="() => ViewModel.AbrirPlayerCommand.ExecuteAsync(grupo.Nome)">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                                    <polyline points="15 3 21 3 21 9" />
+                                    <line x1="10" y1="14" x2="21" y2="3" />
+                                </svg>
+                                <span>Player</span>
+                            </button>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private static string FormatFileSize(long bytes)
+    {
+        if (bytes <= 0)
+        {
+            return "0 B";
+        }
+
+        string[] suffixes = ["B", "KB", "MB", "GB", "TB"];
+        int counter = 0;
+        double number = bytes;
+        while (number >= 1024 && counter < suffixes.Length - 1)
+        {
+            number /= 1024;
+            counter++;
+        }
+
+        return $"{number.ToString("0.##", CultureInfo.GetCultureInfo("pt-BR"))} {suffixes[counter]}";
+    }
+
+    private static string FormatDateTime(DateTime date)
+    {
+        DateTime local = date.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(date, DateTimeKind.Utc).ToLocalTime()
+            : date.ToLocalTime();
+
+        return local.ToString("dd/MM/yyyy HH:mm", CultureInfo.GetCultureInfo("pt-BR"));
+    }
+
+    private static string FormatRelativeTime(DateTime date)
+    {
+        DateTime utc = date.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(date, DateTimeKind.Utc)
+            : date.ToUniversalTime();
+
+        TimeSpan diff = DateTime.UtcNow - utc;
+        if (diff.TotalSeconds < 60)
+        {
+            return "Agora mesmo";
+        }
+        if (diff.TotalMinutes < 60)
+        {
+            int mins = (int)diff.TotalMinutes;
+            return mins == 1 ? "Há 1 min" : $"Há {mins} min";
+        }
+        if (diff.TotalHours < 24)
+        {
+            int hours = (int)diff.TotalHours;
+            return hours == 1 ? "Há 1 hora" : $"Há {hours} horas";
+        }
+        if (diff.TotalDays < 7)
+        {
+            int days = (int)diff.TotalDays;
+            return days == 1 ? "Ontem" : $"Há {days} dias";
+        }
+
+        int weeks = Math.Max(1, (int)(diff.TotalDays / 7));
+        return weeks == 1 ? "Há 1 semana" : $"Há {weeks} semanas";
+    }
+
+    public ValueTask DisposeAsync() => ViewModel.DisposeAsync();
+}
