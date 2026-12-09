@@ -417,7 +417,7 @@
                         var displayName = Path.GetFileNameWithoutExtension(video.FileName);
 
                     <article class="media-card">
-                        <div class="media-preview">
+                        <div class="media-preview" @key="video.Id">
                             <video class="media-thumb" preload="metadata" muted playsinline>
                                 <source src="@($"{ViewModel.UrlExibicao(video.Id)}#t=0.5")" type="video/mp4" />
                             </video>
