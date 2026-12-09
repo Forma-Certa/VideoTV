@@ -226,6 +226,8 @@
                         var gruposPausados = ViewModel.ContarGruposPausadosVideo(video.Id);
                         var streamUrl = ViewModel.UrlExibicao(video.Id);
 
+                        var gruposComVideosAtivos = ViewModel.GruposComVideosRodando(video.Id);
+
                         <article class="recent-video-item" @key="video.Id">
                             <div class="recent-video-thumb">
                                 <video muted playsinline preload="metadata">
@@ -239,10 +241,29 @@
                                     <h4 class="recent-video-name" title="@video.FileName">@video.FileName</h4>
                                     @if (gruposRodando > 0)
                                     {
-                                        <span class="live-chip">
-                                            <span class="live-dot"></span>
-                                            Rodando em @gruposRodando @(gruposRodando == 1 ? "grupo" : "grupos")
-                                        </span>
+                                        <details class="live-dropdown">
+                                            <summary class="live-chip">
+                                                <span class="live-dot"></span>
+                                                Rodando em @gruposRodando @(gruposRodando == 1 ? "grupo" : "grupos")
+                                                <svg class="chevron" width="14" height="14"
+                                                     viewBox="0 0 24 24" fill="none"
+                                                     stroke="currentColor" stroke-width="2"
+                                                     stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="m6 9 6 6 6-6" />
+                                                </svg>
+                                            </summary>
+
+
+                                            <div class="live-dropdown-content">
+                                                @foreach (var grupo in gruposComVideosAtivos)
+                                                {
+                                                    <div class="group-item">
+                                                        <span>@grupo</span>
+                                                    </div>
+                                                }
+                                            </div>
+
+                                        </details>
                                     }
                                     @if (gruposPausados > 0)
                                     {

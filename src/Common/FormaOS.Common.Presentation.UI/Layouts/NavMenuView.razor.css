@@ -21,19 +21,25 @@
 }
 
 .sidebar-shell.collapsed .sidebar-header {
+    flex-direction: column;
     justify-content: center;
-    padding: 0;
+    gap: 8px;
+    height: auto;
+    padding: 12px 0 10px;
 }
 
 .sidebar-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
     min-width: 0;
     overflow: hidden;
 }
 
 .sidebar-shell.collapsed .sidebar-brand {
+    justify-content: center;
+}
+
+.sidebar-shell.collapsed .sidebar-brand-text {
     display: none;
 }
 
@@ -57,6 +63,11 @@
     width: auto;
     display: block;
     object-fit: contain;
+}
+
+.sidebar-shell.collapsed .sidebar-logo-link img {
+    height: 28px;
+    max-width: 44px;
 }
 
 .sidebar-brand-mark {

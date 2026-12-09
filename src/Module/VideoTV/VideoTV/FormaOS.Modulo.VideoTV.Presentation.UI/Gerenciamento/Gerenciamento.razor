@@ -6,6 +6,7 @@
 @using System.Threading.Tasks
 @using FormaOS.Common.Presentation.UI.Pages
 @using FormaOS.Modulo.VideoTV.Application.Share
+@using FormaOS.Modulo.VideoTV.Presentation.UI.Models
 @using Microsoft.AspNetCore.Components
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.SignalR.Client
@@ -13,6 +14,7 @@
 @using Syncfusion.Blazor.Buttons
 @using Syncfusion.Blazor.Inputs
 @using Syncfusion.Blazor.Navigations
+@using Syncfusion.Blazor.Notifications
 @using Syncfusion.Blazor.Popups
 
 @inject NavigationManager Navigation
@@ -80,38 +82,116 @@
             </div>
             <div class="group-form">
                 <div class="group-input-wrap" @onkeydown="HandleGroupKeyDown">
-                    <SfTextBox @bind-Value="ViewModel.NovoGrupo"
-                               Placeholder="Ex: recepcao, loja-01..."
-                               InputAttributes="@(new Dictionary<string, object>() { { "style", "text-transform: lowercase;" } })">
-                    </SfTextBox>
+                    <input type="text"
+                           class="search-input noicon"
+                           @bind="ViewModel.NovoGrupo"
+                           @bind:event="oninput"
+                           disabled="@ViewModel.IsAddingGroup"
+                           placeholder="Ex: Rh, Impressão..."
+                           style="text-transform: lowercase;"
+                    />
                 </div>
-                <button type="button" class="btn-brand" @onclick="AdicionarGrupo">
+                <button type="button"
+                        class="btn-brand"
+                        disabled="@(ViewModel.IsAddingGroup || string.IsNullOrWhiteSpace(ViewModel.NovoGrupo))"
+                        @onclick="AdicionarGrupo">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <line x1="12" y1="5" x2="12" y2="19" />
                         <line x1="5" y1="12" x2="19" y2="12" />
                     </svg>
-                    <span>Adicionar Grupo</span>
+                    <span>@(ViewModel.IsAddingGroup ? "Adicionando..." : "Adicionar Grupo")</span>
                 </button>
             </div>
         </div>
     </section>
 
-    <section class="section-block">
+    @{
+        var gruposFiltrados = ObterGruposFiltrados();
+        var temFiltroGrupo = !string.IsNullOrWhiteSpace(GrupoFiltroTexto) || GrupoFiltroStatus != "todos";
+    }
+    <section class="section-block section-card">
         <div class="section-header">
             <div class="section-title-row">
                 <h3 class="section-title">Grupos Ativos</h3>
-                <span class="section-count">@ViewModel.Grupos.Count</span>
+                <span class="section-count">
+                    @(temFiltroGrupo ? $"{gruposFiltrados.Count} de {ViewModel.Grupos.Count}" : ViewModel.Grupos.Count.ToString())
+                </span>
             </div>
             <p class="section-subtitle">Monitore a prévia e controle a reprodução de cada grupo</p>
         </div>
 
         @if (ViewModel.Grupos.Any())
         {
-            <div class="cards-grid groups-grid">
-                @foreach (var group in ViewModel.Grupos)
-                {
-                    var hasVideo = !string.IsNullOrEmpty(group.Video?.FileName);
-                    var isNewVideo = group.Video is not null && Math.Abs(group.Video.Data.Subtract(DateTime.Now).Days) <= 1;
+            <div class="filter-bar" role="search" aria-label="Filtrar grupos">
+                <div class="search-field">
+                    <svg class="search-field-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <input type="text"
+                           class="search-input"
+                           placeholder="Buscar grupo ou vídeo em exibição..."
+                           aria-label="Buscar grupo ou vídeo em exibição"
+                           @bind="GrupoFiltroTexto"
+                           @bind:event="oninput" />
+                    @if (!string.IsNullOrEmpty(GrupoFiltroTexto))
+                    {
+                        <button type="button"
+                                class="search-clear-btn"
+                                title="Limpar busca"
+                                aria-label="Limpar busca de grupos"
+                                @onclick="() => GrupoFiltroTexto = string.Empty">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                        </button>
+                    }
+                </div>
+
+                <div class="filter-controls">
+                    <div class="filter-chips" role="group" aria-label="Filtrar grupos por status">
+                        <button type="button"
+                                class="filter-chip @(GrupoFiltroStatus == "todos" ? "active" : string.Empty)"
+                                @onclick='() => GrupoFiltroStatus = "todos"'>
+                            Todos
+                        </button>
+                        <button type="button"
+                                class="filter-chip @(GrupoFiltroStatus == "rodando" ? "active" : string.Empty)"
+                                @onclick='() => GrupoFiltroStatus = "rodando"'>
+                            Rodando
+                        </button>
+                        <button type="button"
+                                class="filter-chip @(GrupoFiltroStatus == "pausados" ? "active" : string.Empty)"
+                                @onclick='() => GrupoFiltroStatus = "pausados"'>
+                            Pausados
+                        </button>
+                        <button type="button"
+                                class="filter-chip @(GrupoFiltroStatus == "sem-video" ? "active" : string.Empty)"
+                                @onclick='() => GrupoFiltroStatus = "sem-video"'>
+                            Sem vídeo
+                        </button>
+                    </div>
+
+                    @if (temFiltroGrupo)
+                    {
+                        <button type="button" class="filter-clear-link" @onclick="LimparFiltrosGrupo">
+                            Limpar
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (ViewModel.Grupos.Any())
+        {
+            @if (gruposFiltrados.Any())
+            {
+                <div class="cards-grid groups-grid">
+                    @foreach (var group in gruposFiltrados)
+                    {
+                        var hasVideo = !string.IsNullOrEmpty(group.Video?.FileName);
+                        var isNewVideo = group.Video is not null && Math.Abs(group.Video.Data.Subtract(DateTime.Now).Days) <= 1;
 
                     <article class="tv-group-card">
                         <div class="tv-screen">
@@ -214,8 +294,23 @@
                             </div>
                         </div>
                     </article>
-                }
-            </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="empty-state">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <h4>Nenhum grupo encontrado</h4>
+                    <p>Nenhum grupo corresponde aos filtros aplicados.</p>
+                    <button type="button" class="btn-soft empty-reset-btn" @onclick="LimparFiltrosGrupo">
+                        Limpar filtros
+                    </button>
+                </div>
+            }
         }
         else
         {
@@ -231,21 +326,95 @@
         }
     </section>
 
-    <section class="section-block">
+    @{
+        var videosFiltrados = ObterVideosFiltrados();
+        var temFiltroVideo = !string.IsNullOrWhiteSpace(VideoFiltroTexto) || VideoFiltroUso != "todos";
+    }
+    <section class="section-block section-card">
         <div class="section-header">
             <div class="section-title-row">
                 <h3 class="section-title">Vídeos Disponíveis</h3>
-                <span class="section-count">@ViewModel.Videos.Count</span>
+                <span class="section-count">
+                    @(temFiltroVideo ? $"{videosFiltrados.Count} de {ViewModel.Videos.Count}" : ViewModel.Videos.Count.ToString())
+                </span>
             </div>
             <p class="section-subtitle">Envie qualquer vídeo da biblioteca para um grupo específico ou para todas as telas</p>
         </div>
 
         @if (ViewModel.Videos.Any())
         {
-            <div class="cards-grid videos-grid">
-                @foreach (var video in ViewModel.Videos)
-                {
-                    var displayName = Path.GetFileNameWithoutExtension(video.FileName);
+            <div class="filter-bar" role="search" aria-label="Filtrar vídeos">
+                <div class="search-field">
+                    <svg class="search-field-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <input type="text"
+                           class="search-input"
+                           placeholder="Buscar vídeo pelo nome..."
+                           aria-label="Buscar vídeo pelo nome"
+                           @bind="VideoFiltroTexto"
+                           @bind:event="oninput" />
+                    @if (!string.IsNullOrEmpty(VideoFiltroTexto))
+                    {
+                        <button type="button"
+                                class="search-clear-btn"
+                                title="Limpar busca"
+                                aria-label="Limpar busca de vídeos"
+                                @onclick="() => VideoFiltroTexto = string.Empty">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                        </button>
+                    }
+                </div>
+
+                <div class="filter-controls">
+                    <div class="filter-chips" role="group" aria-label="Filtrar vídeos por vínculo">
+                        <button type="button"
+                                class="filter-chip @(VideoFiltroUso == "todos" ? "active" : string.Empty)"
+                                @onclick='() => VideoFiltroUso = "todos"'>
+                            Todos
+                        </button>
+                        <button type="button"
+                                class="filter-chip @(VideoFiltroUso == "em-uso" ? "active" : string.Empty)"
+                                @onclick='() => VideoFiltroUso = "em-uso"'>
+                            Em uso
+                        </button>
+                        <button type="button"
+                                class="filter-chip @(VideoFiltroUso == "sem-vinculo" ? "active" : string.Empty)"
+                                @onclick='() => VideoFiltroUso = "sem-vinculo"'>
+                            Sem vínculo
+                        </button>
+                    </div>
+
+                    <select class="filter-select" aria-label="Ordenar vídeos" @bind="VideoOrdenacao">
+                        <option value="recentes">Mais recentes</option>
+                        <option value="antigos">Mais antigos</option>
+                        <option value="nome-asc">Nome (A-Z)</option>
+                        <option value="nome-desc">Nome (Z-A)</option>
+                        <option value="tamanho-desc">Maior tamanho</option>
+                    </select>
+
+                    @if (temFiltroVideo)
+                    {
+                        <button type="button" class="filter-clear-link" @onclick="LimparFiltrosVideo">
+                            Limpar
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (ViewModel.Videos.Any())
+        {
+            @if (videosFiltrados.Any())
+            {
+                <div class="cards-grid videos-grid">
+                    @foreach (var video in videosFiltrados)
+                    {
+                        var displayName = Path.GetFileNameWithoutExtension(video.FileName);
 
                     <article class="media-card">
                         <div class="media-preview">
@@ -294,7 +463,7 @@
                                     class="btn-danger-ghost"
                                     title="Excluir vídeo"
                                     aria-label="Excluir vídeo @displayName"
-                                    @onclick="async () => await ViewModel.DeletarVideoCommand.ExecuteAsync(video.Id)">
+                                    @onclick="async () => await DeletarVideo(video.Id)">
                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <polyline points="3 6 5 6 21 6" />
                                             <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
@@ -308,8 +477,23 @@
                             </div>
                         </div>
                     </article>
-                }
-            </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="empty-state">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <h4>Nenhum vídeo encontrado</h4>
+                    <p>Nenhum vídeo corresponde aos filtros aplicados.</p>
+                    <button type="button" class="btn-soft empty-reset-btn" @onclick="LimparFiltrosVideo">
+                        Limpar filtros
+                    </button>
+                </div>
+            }
         }
         else
         {
@@ -329,9 +513,11 @@
 
 @if (ViewModel.IsGroupSelectionDialogVisible)
 {
+    var gruposModal = ObterGruposModalFiltrados();
+
     <div class="group-modal-backdrop"
          role="presentation"
-         @onclick="() => ViewModel.FecharDialogoCommand.Execute(null)"
+         @onclick="FecharModalSelecaoGrupo"
          @onkeydown="HandleModalKeyDown"
          tabindex="-1">
         <div class="group-modal"
@@ -351,7 +537,7 @@
                 <button type="button"
                         class="group-modal-close"
                         aria-label="Fechar"
-                        @onclick="() => ViewModel.FecharDialogoCommand.Execute(null)">
+                        @onclick="FecharModalSelecaoGrupo">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18" />
                         <line x1="6" y1="6" x2="18" y2="18" />
@@ -362,35 +548,68 @@
             <div class="group-modal-body">
                 @if (ViewModel.Grupos.Any())
                 {
-                    <div class="dialog-group-list">
-                        @foreach (var group in ViewModel.Grupos.ToList())
+                    <div class="search-field modal-search-field">
+                        <svg class="search-field-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8" />
+                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                        </svg>
+                        <input type="text"
+                               class="search-input"
+                               placeholder="Filtrar grupo..."
+                               aria-label="Filtrar grupo no modal"
+                               @bind="ModalGrupoFiltroTexto"
+                               @bind:event="oninput" />
+                        @if (!string.IsNullOrEmpty(ModalGrupoFiltroTexto))
                         {
-                            var currentVideoName = !string.IsNullOrEmpty(group.Video?.FileName)
-                                ? Path.GetFileNameWithoutExtension(group.Video.FileName)
-                                : null;
-
                             <button type="button"
-                                    class="dialog-group-item"
-                                    @onclick="async () => await ViewModel.EnviarVideoGrupoCommand.ExecuteAsync(group.Nome)">
-                                <span class="dialog-group-left">
-                                    <span class="dialog-group-icon" aria-hidden="true">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                            <rect x="2" y="4" width="20" height="14" rx="2" />
-                                            <line x1="8" y1="21" x2="16" y2="21" />
-                                            <line x1="12" y1="18" x2="12" y2="21" />
-                                        </svg>
-                                    </span>
-                                    <span class="dialog-group-meta">
-                                        <span class="dialog-group-name">@group.Nome</span>
-                                        <span class="dialog-group-current">
-                                            @(currentVideoName is not null ? $"Atual: {currentVideoName}" : "Sem vídeo em exibição")
-                                        </span>
-                                    </span>
-                                </span>
-                                <span class="dialog-group-cta">Transmitir</span>
+                                    class="search-clear-btn"
+                                    title="Limpar busca"
+                                    aria-label="Limpar busca no modal"
+                                    @onclick="() => ModalGrupoFiltroTexto = string.Empty">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="18" y1="6" x2="6" y2="18" />
+                                    <line x1="6" y1="6" x2="18" y2="18" />
+                                </svg>
                             </button>
                         }
                     </div>
+
+                    @if (gruposModal.Any())
+                    {
+                        <div class="dialog-group-list">
+                            @foreach (var group in gruposModal)
+                            {
+                                var currentVideoName = !string.IsNullOrEmpty(group.Video?.FileName)
+                                    ? Path.GetFileNameWithoutExtension(group.Video.FileName)
+                                    : null;
+
+                                <button type="button"
+                                        class="dialog-group-item"
+                                        @onclick="async () => await EnviarVideoParaGrupoModal(group.Nome)">
+                                    <span class="dialog-group-left">
+                                        <span class="dialog-group-icon" aria-hidden="true">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                <rect x="2" y="4" width="20" height="14" rx="2" />
+                                                <line x1="8" y1="21" x2="16" y2="21" />
+                                                <line x1="12" y1="18" x2="12" y2="21" />
+                                            </svg>
+                                        </span>
+                                        <span class="dialog-group-meta">
+                                            <span class="dialog-group-name">@group.Nome</span>
+                                            <span class="dialog-group-current">
+                                                @(currentVideoName is not null ? $"Atual: {currentVideoName}" : "Sem vídeo em exibição")
+                                            </span>
+                                        </span>
+                                    </span>
+                                    <span class="dialog-group-cta">Transmitir</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="dialog-empty-text">Nenhum grupo encontrado para "@ModalGrupoFiltroTexto".</p>
+                    }
                 }
                 else
                 {
@@ -401,7 +620,7 @@
             <div class="group-modal-footer">
                 <button type="button"
                         class="btn-soft"
-                        @onclick="() => ViewModel.FecharDialogoCommand.Execute(null)">
+                        @onclick="FecharModalSelecaoGrupo">
                     Cancelar
                 </button>
             </div>
@@ -487,11 +706,114 @@
 @code {
     internal ToastCustomComponent SfToast = new();
 
+    private string GrupoFiltroTexto { get; set; } = string.Empty;
+    private string GrupoFiltroStatus { get; set; } = "todos";
+    private string VideoFiltroTexto { get; set; } = string.Empty;
+    private string VideoFiltroUso { get; set; } = "todos";
+    private string VideoOrdenacao { get; set; } = "recentes";
+    private string ModalGrupoFiltroTexto { get; set; } = string.Empty;
+
+    private List<GrupoModel> ObterGruposFiltrados()
+    {
+        IEnumerable<GrupoModel> query = ViewModel.Grupos;
+
+        if (!string.IsNullOrWhiteSpace(GrupoFiltroTexto))
+        {
+            string termo = GrupoFiltroTexto.Trim();
+            query = query.Where(g =>
+                g.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(g.Video?.FileName) &&
+                 Path.GetFileNameWithoutExtension(g.Video.FileName).Contains(termo, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        query = GrupoFiltroStatus switch
+        {
+            "rodando" => query.Where(g => !string.IsNullOrEmpty(g.Video?.FileName) && !g.IsPaused),
+            "pausados" => query.Where(g => !string.IsNullOrEmpty(g.Video?.FileName) && g.IsPaused),
+            "sem-video" => query.Where(g => string.IsNullOrEmpty(g.Video?.FileName)),
+            _ => query
+        };
+
+        return query.ToList();
+    }
+
+    private List<VideoModel> ObterVideosFiltrados()
+    {
+        IEnumerable<VideoModel> query = ViewModel.Videos;
+
+        if (!string.IsNullOrWhiteSpace(VideoFiltroTexto))
+        {
+            string termo = VideoFiltroTexto.Trim();
+            query = query.Where(v =>
+                Path.GetFileNameWithoutExtension(v.FileName).Contains(termo, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (VideoFiltroUso != "todos")
+        {
+            HashSet<Guid> videosEmUso = ViewModel.Grupos
+                .Where(g => g.Video is not null)
+                .Select(g => g.Video!.Id)
+                .ToHashSet();
+
+            query = VideoFiltroUso == "em-uso"
+                ? query.Where(v => videosEmUso.Contains(v.Id))
+                : query.Where(v => !videosEmUso.Contains(v.Id));
+        }
+
+        query = VideoOrdenacao switch
+        {
+            "antigos" => query.OrderBy(v => v.Data),
+            "nome-asc" => query.OrderBy(v => Path.GetFileNameWithoutExtension(v.FileName), StringComparer.OrdinalIgnoreCase),
+            "nome-desc" => query.OrderByDescending(v => Path.GetFileNameWithoutExtension(v.FileName), StringComparer.OrdinalIgnoreCase),
+            "tamanho-desc" => query.OrderByDescending(v => v.FileSize),
+            _ => query.OrderByDescending(v => v.Data)
+        };
+
+        return query.ToList();
+    }
+
+    private List<GrupoModel> ObterGruposModalFiltrados()
+    {
+        IEnumerable<GrupoModel> query = ViewModel.Grupos;
+
+        if (!string.IsNullOrWhiteSpace(ModalGrupoFiltroTexto))
+        {
+            string termo = ModalGrupoFiltroTexto.Trim();
+            query = query.Where(g => g.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return query.ToList();
+    }
+
+    private void LimparFiltrosGrupo()
+    {
+        GrupoFiltroTexto = string.Empty;
+        GrupoFiltroStatus = "todos";
+    }
+
+    private void LimparFiltrosVideo()
+    {
+        VideoFiltroTexto = string.Empty;
+        VideoFiltroUso = "todos";
+    }
+
+    private void FecharModalSelecaoGrupo()
+    {
+        ModalGrupoFiltroTexto = string.Empty;
+        ViewModel.FecharDialogoCommand.Execute(null);
+    }
+
+    private async Task EnviarVideoParaGrupoModal(string grupoNome)
+    {
+        ModalGrupoFiltroTexto = string.Empty;
+        await ViewModel.EnviarVideoGrupoCommand.ExecuteAsync(grupoNome);
+    }
+
     private void HandleModalKeyDown(KeyboardEventArgs e)
     {
         if (e.Key == "Escape")
         {
-            ViewModel.FecharDialogoCommand.Execute(null);
+            FecharModalSelecaoGrupo();
         }
     }
 
@@ -522,6 +844,11 @@
         await ViewModel.ImportarVideosCommand.ExecuteAsync(listFiles);
     }
 
+    private void OnNovoGrupoInput(InputEventArgs args)
+    {
+        ViewModel.NovoGrupo = args.Value ?? string.Empty;
+    }
+
     private async Task HandleGroupKeyDown(KeyboardEventArgs e)
     {
         if (e.Key == "Enter")
@@ -532,20 +859,48 @@
 
     public async Task AdicionarGrupo()
     {
+        if (string.IsNullOrWhiteSpace(ViewModel.NovoGrupo) || ViewModel.IsAddingGroup)
+        {
+            return;
+        }
+
         await ViewModel.AdicionarGrupoCommand.ExecuteAsync(null);
-        await SfToast.Toast.ShowAsync();
+        await ExibirToastAsync();
     }
 
     public async Task RemoverGrupo(string grupoNome)
     {
         await ViewModel.RemoveGrupoCommand.ExecuteAsync(grupoNome);
-        await SfToast.Toast.ShowAsync();
+        await ExibirToastAsync();
+    }
+
+    public async Task DeletarVideo(Guid videoId)
+    {
+        await ViewModel.DeletarVideoCommand.ExecuteAsync(videoId);
+        await ExibirToastAsync();
     }
 
     public async Task EnviarVideoParaTodos(Guid video)
     {
         await ViewModel.EnviarVideoParaTodosCommand.ExecuteAsync(video);
-        await SfToast.Toast.ShowAsync();
+        await ExibirToastAsync();
+    }
+
+    private async Task ExibirToastAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ViewModel.ToastBuilder.ToastHeader)
+            && string.IsNullOrWhiteSpace(ViewModel.ToastBuilder.ToastContent))
+        {
+            return;
+        }
+
+        await SfToast.Toast.ShowAsync(new ToastModel
+        {
+            Title = ViewModel.ToastBuilder.ToastHeader,
+            Content = ViewModel.ToastBuilder.ToastContent,
+            Icon = ViewModel.ToastBuilder.ToastIcon,
+            CssClass = ViewModel.ToastBuilder.ToastBGColor
+        });
     }
 
     private static string FormatFileSize(long bytes)

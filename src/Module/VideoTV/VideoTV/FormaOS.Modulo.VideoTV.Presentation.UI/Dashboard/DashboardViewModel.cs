@@ -84,6 +84,9 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
     public int ContarGruposPausadosVideo(Guid videoId) =>
         Grupos.Count(g => g.Video is not null && g.Video.Id == videoId && g.IsPaused);
 
+    public IReadOnlyList<string> GruposComVideosRodando(Guid videoId) =>
+        Grupos.Where(g => g.Video is not null && g.Video.Id == videoId && !g.IsPaused).Select(g => g.Nome).ToList();
+
     public override async Task OnInitializedAsync()
     {
         await LoadDataAsync();

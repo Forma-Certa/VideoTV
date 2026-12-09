@@ -31,6 +31,7 @@ public partial class GerenciamentoViewModel : ViewModelBase, IAsyncDisposable
     private string? grupoParaRemover;
     public bool IsGroupSelectionDialogVisible { get; set; }
     public bool IsDeleteGroupDialogVisible { get; set; }
+    public bool IsAddingGroup { get; set; }
     public bool IsRemovingGroup { get; set; }
 
     private string SelectedGroupForControls { get; set; } = string.Empty;
@@ -186,7 +187,15 @@ public partial class GerenciamentoViewModel : ViewModelBase, IAsyncDisposable
     [RelayCommand]
     private async Task AdicionarGrupo()
     {
-        if (!string.IsNullOrWhiteSpace(NovoGrupo))
+        if (string.IsNullOrWhiteSpace(NovoGrupo) || IsAddingGroup)
+        {
+            return;
+        }
+
+        IsAddingGroup = true;
+        NotifyStateChanged();
+
+        try
         {
             CriarGrupoRequest request = new(NovoGrupo.Trim().ToLowerInvariant());
 
@@ -195,7 +204,10 @@ public partial class GerenciamentoViewModel : ViewModelBase, IAsyncDisposable
 
             ToastBuilder = new("Sucesso!",
                         $"Sua sessão foi criada !!", "e-circle-check", "e-toast-success");
-
+        }
+        finally
+        {
+            IsAddingGroup = false;
             NotifyStateChanged();
         }
     }
@@ -296,8 +308,40 @@ public partial class GerenciamentoViewModel : ViewModelBase, IAsyncDisposable
     [RelayCommand]
     private async Task DeletarVideo(Guid videoId)
     {
-        await _apiClient.DeletarVideo(videoId);
+        List<string> gruposVinculados = Grupos
+            .Where(g => g.Video is not null && g.Video.Id == videoId)
+            .Select(g => g.Nome)
+            .ToList();
 
+        NotifyStateChanged();
+
+        if (gruposVinculados.Count > 0)
+        {
+            string gruposTexto = string.Join(", ", gruposVinculados);
+            string mensagem = gruposVinculados.Count == 1
+                ? $"Não é possível excluir este vídeo pois ele está vinculado ao grupo \"{gruposTexto}\"."
+                : $"Não é possível excluir este vídeo pois ele está vinculado aos grupos: {gruposTexto}.";
+
+            ToastBuilder = new("Atenção!", mensagem, "e-toast-warning-icon", "e-toast-warning");
+
+            return;
+        }
+
+        HttpResponseMessage response = await _apiClient.DeletarVideo(videoId);
+
+        if (response.IsSuccessStatusCode)
+        {
+            ToastBuilder = new("Sucesso!", "Vídeo excluído com sucesso!", "e-circle-check", "e-toast-success");
+        }
+        else
+        {
+            ToastBuilder = new("Atenção!",
+                "Não foi possível excluir este vídeo pois ele pode estar vinculado a um grupo.",
+                "e-toast-warning-icon",
+                "e-toast-warning");
+        }
+
+        NotifyStateChanged();
     }
     [RelayCommand]
 
