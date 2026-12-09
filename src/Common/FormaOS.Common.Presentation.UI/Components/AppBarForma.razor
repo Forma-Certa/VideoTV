@@ -3,6 +3,28 @@
 
 <header class="app-navbar" role="banner">
     <div class="app-navbar-left">
+        <button type="button"
+                class="app-navbar-menu-btn @(MenuAberto ? "is-open" : string.Empty)"
+                @onclick="AbrirMenu"
+                title="@(MenuAberto ? "Fechar menu" : "Abrir menu")"
+                aria-label="@(MenuAberto ? "Fechar menu de navegação" : "Abrir menu de navegação")"
+                aria-expanded="@MenuAberto">
+            @if (MenuAberto)
+            {
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            }
+            else
+            {
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <line x1="3" y1="12" x2="21" y2="12" />
+                    <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
+            }
+        </button>
         <a class="app-navbar-logo" href="" title="Início">
             <img src="_content/FormaOS.Common.Presentation.UI/img/logoformav1.png" alt="Logo" />
         </a>
@@ -20,6 +42,9 @@
 
     [Parameter]
     public EventCallback<MouseEventArgs> AbrirMenu { get; set; }
+
+    [Parameter]
+    public bool MenuAberto { get; set; }
 
     private string CurrentTitle =>
         !string.IsNullOrWhiteSpace(ViewModel.TituloPagina)

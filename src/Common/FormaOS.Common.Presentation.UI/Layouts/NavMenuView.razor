@@ -69,10 +69,41 @@
             </nav>
         </div>
     </SfSidebar>
+
+    <div class="mobile-nav-drawer @(MobileMenuOpen ? "open" : string.Empty)"
+         aria-hidden="@(!MobileMenuOpen)">
+        <nav class="mobile-nav-content" aria-label="Navegação mobile">
+            <span class="sidebar-section-label">Menu</span>
+
+            @if (_loading)
+            {
+                <div class="sidebar-state">Carregando...</div>
+            }
+            else if (_navigationItems.Count < 1)
+            {
+                <div class="sidebar-state">Nenhum item encontrado</div>
+            }
+            else
+            {
+                <div class="sidebar-nav-list">
+                    @foreach (var item in _navigationItems)
+                    {
+                        <NavModulo Item="@item" IsCollapsed="false" />
+                    }
+                </div>
+            }
+        </nav>
+    </div>
 </PermissionView>
 
 @code
 {
+    [Parameter]
+    public bool MobileMenuOpen { get; set; }
+
+    [Parameter]
+    public EventCallback OnCloseMobileMenu { get; set; }
+
     private IReadOnlyList<INavigationItem> _navigationItems = [];
     private bool _loading = true;
     private bool SidebarToggle = true;
@@ -81,6 +112,8 @@
     {
         SidebarToggle = !SidebarToggle;
     }
+
+    private Task CloseMobileDrawer() => OnCloseMobileMenu.InvokeAsync();
 
     protected override async Task OnInitializedAsync()
     {

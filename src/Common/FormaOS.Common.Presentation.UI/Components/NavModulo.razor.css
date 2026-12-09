@@ -79,3 +79,32 @@
     display: none;
 }
 
+@media (max-width: 750px) {
+    .nav-item-wrapper ::deep .sidebar-nav-link.is-collapsed {
+        width: 100%;
+        padding: 0 14px;
+        margin: 0;
+        justify-content: flex-start;
+        gap: 12px;
+    }
+
+    .nav-item-wrapper ::deep .sidebar-nav-link.is-collapsed .sidebar-nav-label {
+        display: inline;
+    }
+
+    .nav-item-wrapper ::deep .sidebar-nav-link.is-collapsed.active {
+        box-shadow: none;
+    }
+
+    .nav-item-wrapper ::deep .sidebar-nav-link.is-collapsed.active::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 9px;
+        bottom: 9px;
+        width: 3px;
+        border-radius: 0 3px 3px 0;
+        background-color: #ff6600;
+    }
+}
+

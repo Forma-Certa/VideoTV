@@ -1,15 +1,26 @@
 ﻿@using FormaOS.Common.Presentation.UI.Components
+@implements IDisposable
 @inherits LayoutComponentBase
+@inject NavigationManager NavigationManager
 
-<NavMenuView></NavMenuView>
+<NavMenuView MobileMenuOpen="@_mobileMenuOpen"
+             OnCloseMobileMenu="CloseMobileMenu" />
 
 <div class="main">
-    <AppBarForma/>
+    <AppBarForma AbrirMenu="ToggleMobileMenu" MenuAberto="@_mobileMenuOpen" />
 
     <div class="content px-4">
         @Body
     </div>
 </div>
+
+@if (_mobileMenuOpen)
+{
+    <div class="mobile-sidebar-backdrop"
+         role="presentation"
+         @onclick="CloseMobileMenu"></div>
+}
+
 <style>
     body {
         background-color: #F2F2F2;
@@ -27,16 +38,79 @@
         transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
     }
 
-    #Sidebar.e-sidebar.e-push + .main,
-    #Sidebar.e-sidebar.e-dock + .main {
+    #Sidebar.e-sidebar.e-push ~ .main,
+    #Sidebar.e-sidebar.e-dock ~ .main {
         transition: margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
     }
 
-    #Sidebar.e-sidebar.e-open + .main {
+    #Sidebar.e-sidebar.e-open ~ .main {
         margin-left: 250px !important;
     }
 
-    #Sidebar.e-sidebar.e-close.e-dock + .main {
+    #Sidebar.e-sidebar.e-close.e-dock ~ .main {
         margin-left: 72px !important;
     }
+
+    .mobile-sidebar-backdrop {
+        display: none;
+    }
+
+    @@media (max-width: 750px) {
+        #Sidebar.e-sidebar {
+            display: none !important;
+        }
+
+        #Sidebar.e-sidebar ~ .main,
+        #Sidebar.e-sidebar.e-open ~ .main,
+        #Sidebar.e-sidebar.e-close.e-dock ~ .main {
+            margin-left: 0 !important;
+        }
+
+        .mobile-sidebar-backdrop {
+            display: block;
+            position: fixed;
+            top: 64px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1050;
+            background-color: rgba(24, 19, 16, 0.42);
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+        }
+    }
 </style>
+
+@code
+{
+    private bool _mobileMenuOpen;
+
+    protected override void OnInitialized()
+    {
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void ToggleMobileMenu()
+    {
+        _mobileMenuOpen = !_mobileMenuOpen;
+    }
+
+    private void CloseMobileMenu()
+    {
+        _mobileMenuOpen = false;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        if (_mobileMenuOpen)
+        {
+            _mobileMenuOpen = false;
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}
