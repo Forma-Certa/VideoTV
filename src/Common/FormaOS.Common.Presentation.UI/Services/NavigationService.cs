@@ -9,7 +9,7 @@ internal sealed class NavigationService : INavigationService
 
     public NavigationService()
     {
-        _navigationItems = new[] { new NavigationItem("Home","",null , nameof(IndexViewModel)) };
+        _navigationItems = [new NavigationItem("Home", "home", null, nameof(IndexViewModel))];
     }
 
     public Task<IReadOnlyList<INavigationItem>> GetNavigationItemsAsync()

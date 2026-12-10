@@ -19,67 +19,100 @@
 	<div class="sf-container-center">
 		<SfCard CssClass="tv-container">
 			<div class="tv-frame">
-				<video @ref="ViewModel.videoPlayer" loop="true" autoplay muted playsinline style="width: 100%; height: 100%;"></video>
+				<video @ref="ViewModel.videoPlayer" loop="true" autoplay muted playsinline class="tv-player-video"></video>
+			</div>
+			<div class="tv-chin" aria-hidden="true">
+				<span class="tv-led"></span>
 			</div>
 		</SfCard>
 	</div>
 </div>
 
 <style>
-
-	.background {
-		background: url('_content/FormaOS.Common.Presentation.UI/img/imagem1.jpg') center/cover no-repeat;
+	html, body {
+		margin: 0;
+		padding: 0;
 		width: 100%;
 		height: 100%;
+		overflow: hidden;
+		background-color: #000;
+	}
+
+	.background {
+		position: fixed;
+		inset: 0;
+		background: #000 url('_content/FormaOS.Common.Presentation.UI/img/imagem1.jpg') center/cover no-repeat;
+		width: 100vw;
+		height: 100dvh;
+		overflow: hidden;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
 	}
 
-
-	.tv-container {
-		width: 90%;
-		aspect-ratio: 16 / 9;
-		background: #333;
-		/* border-radius: 25px; */
-		/* position: relative; */
-		/* padding: 20px; */
-		/* box-shadow: 0 8px 30px rgba(0, 0, 0, 0.8); */
-		/* display: flex; */
-		/* flex-direction: column; */
-		/* align-items: center; */
-		/* justify-content: center; */
-	}
-
-		/* .tv-container:after { */
-		/* 	content: ''; */
-		/* 	position: absolute; */
-		/* 	bottom: -25px; */
-		/* 	left: 50%; */
-		/* 	transform: translateX(-50%); */
-		/* 	width: 80px; */
-		/* 	height: 12px; */
-		/* 	background: #333; */
-		/* 	border-radius: 5px; */
-		/* 	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); */
-		/* } */
-
-	.tv-frame {
-		background: #000;
-		height: 100%;
-		/* border-radius: 15px; */
-		/* overflow: hidden; */
-		/* box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.5); */
-	}
-
 	.sf-container-center {
 		display: flex;
 		justify-content: center;
 		align-items: center;
-		flex-grow: 1;
 		width: 100%;
-		margin-top: 50px;
+		height: 100%;
+		padding: clamp(14px, 2.5vw, 32px);
+		box-sizing: border-box;
+	}
+
+	.tv-container.e-card {
+		width: min(92vw, calc(90dvh * 16 / 9));
+		max-height: 92dvh;
+		display: flex;
+		flex-direction: column;
+		padding: clamp(10px, 1.3vw, 18px) clamp(10px, 1.3vw, 18px) clamp(8px, 1vw, 14px);
+		box-sizing: border-box;
+		border-radius: 22px;
+		background: linear-gradient(155deg, #2c2b2e 0%, #171619 45%, #0c0c0e 100%) !important;
+		box-shadow:
+			0 26px 65px rgba(0, 0, 0, 0.72),
+			0 6px 18px rgba(0, 0, 0, 0.45),
+			inset 0 1px 0 rgba(255, 255, 255, 0.16),
+			inset 0 -2px 4px rgba(0, 0, 0, 0.7) !important;
+		overflow: visible !important;
+	}
+
+	.tv-frame {
+		position: relative;
+		background: #000;
+		width: 100%;
+		border-radius: 10px;
+		overflow: hidden;
+		box-shadow:
+			0 0 0 1px rgba(255, 255, 255, 0.08),
+			inset 0 0 0 2px #050505,
+			inset 0 4px 16px rgba(0, 0, 0, 0.9);
+	}
+
+	.tv-player-video {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+		border-radius: 10px;
+	}
+
+	.tv-chin {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding-top: clamp(7px, 0.9vw, 11px);
+	}
+
+	.tv-led {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: #22c55e;
+		box-shadow:
+			0 0 6px rgba(34, 197, 94, 0.9),
+			0 0 12px rgba(34, 197, 94, 0.45);
 	}
 
 	.responsive-video {
@@ -89,7 +122,6 @@
 		border-radius: 8px;
 		box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
 	}
-
 
 	.video-container {
 		z-index: 1290 !important;

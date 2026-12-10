@@ -1,67 +1,120 @@
-﻿@using Blazing.Mvvm.Components.Routing
-@using FormaOS.Common.Presentation.UI.Components
+﻿@using FormaOS.Common.Presentation.UI.Components
 @using FormaOS.Common.Presentation.UI.Services
-@inject IJSRuntime JS
 @inject GenericPluginProvider<INavigationService> PluginProvider
+
 <PermissionView>
-    <SfSidebar ID="Sidebar" Width="300px" DockSize="65px" EnableDock="true" @bind-IsOpen="SidebarToggle" Type="SidebarType.Push" aria-label="main navigation menu" role="complementary">
-        <div class="sidebar px-1" style="position:fixed;z-index:1200">
-            <div class="topnav navbar navbar-dark">
-                <button class="navbar-toggler" @onclick="ToggleDrawer" />
-                <span class="e-avatar e-avatar-circle e-avatar-small">
-                    <img src="" alt="profile picture" />
-                </span>
-            </div>
-            <div class="flex items-center p-4">
-                
-                <div class="ml-3">
-                    <div class="text-base font-medium leading-normal text-gray-900 dark:text-white">@context.User.Identity!.Name</div>
+    <SfSidebar ID="Sidebar"
+               Width="250px"
+               DockSize="72px"
+               EnableDock="true"
+               @bind-IsOpen="SidebarToggle"
+               Type="SidebarType.Push"
+               aria-label="Menu de navegação principal"
+               role="complementary">
+        <div class="sidebar-shell @(SidebarToggle ? "expanded" : "collapsed")">
+            <div class="sidebar-header">
+                <div class="sidebar-brand">
+                    <a class="sidebar-logo-link" href="" title="Início">
+                        <img src="_content/FormaOS.Common.Presentation.UI/img/logo.webp" alt="Logo" />
+                    </a>
+                    <div class="sidebar-brand-text">
+                        <span class="sidebar-brand-title">VideoTV</span>
+                        <span class="sidebar-brand-subtitle">Painel</span>
+                    </div>
                 </div>
+
+                <button type="button"
+                        class="sidebar-toggle-btn"
+                        @onclick="ToggleDrawer"
+                        title="@(SidebarToggle ? "Recolher menu" : "Expandir menu")"
+                        aria-label="@(SidebarToggle ? "Recolher menu" : "Expandir menu")"
+                        aria-expanded="@SidebarToggle">
+                    @if (SidebarToggle)
+                    {
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="15 18 9 12 15 6" />
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="4" y1="7" x2="20" y2="7" />
+                            <line x1="4" y1="12" x2="20" y2="12" />
+                            <line x1="4" y1="17" x2="20" y2="17" />
+                        </svg>
+                    }
+                </button>
             </div>
 
-            <hr class="border-gray-200 dark:border-gray-700 m-4" />
-            @if (_navigationItems == null)
+            <nav class="sidebar-nav" aria-label="Navegação principal">
+                <span class="sidebar-section-label">Menu</span>
+
+                @if (_loading)
+                {
+                    <div class="sidebar-state">Carregando...</div>
+                }
+                else if (_navigationItems.Count < 1)
+                {
+                    <div class="sidebar-state">Nenhum item encontrado</div>
+                }
+                else
+                {
+                    <div class="sidebar-nav-list">
+                        @foreach (var item in _navigationItems)
+                        {
+                            <NavModulo Item="@item" IsCollapsed="@(!SidebarToggle)" />
+                        }
+                    </div>
+                }
+            </nav>
+        </div>
+    </SfSidebar>
+
+    <div class="mobile-nav-drawer @(MobileMenuOpen ? "open" : string.Empty)"
+         aria-hidden="@(!MobileMenuOpen)">
+        <nav class="mobile-nav-content" aria-label="Navegação mobile">
+            <span class="sidebar-section-label">Menu</span>
+
+            @if (_loading)
             {
-                <p><em>Loading...</em></p>
+                <div class="sidebar-state">Carregando...</div>
             }
             else if (_navigationItems.Count < 1)
             {
-                <p>
-                    <em>
-                        Nenhum Modulo Encontrado!
-                    </em>
-                </p>
+                <div class="sidebar-state">Nenhum item encontrado</div>
             }
             else
             {
-                foreach (var item in _navigationItems)
-                {
-
-
-                    <div @onmouseover="MouseIn" @onmouseout="MouseOut">
-                        <NavModulo Item="@item"></NavModulo>
-                    </div>
-                }
-
+                <div class="sidebar-nav-list">
+                    @foreach (var item in _navigationItems)
+                    {
+                        <NavModulo Item="@item" IsCollapsed="false" />
+                    }
+                </div>
             }
-        </div>
-    </SfSidebar>
+        </nav>
+    </div>
 </PermissionView>
 
 @code
 {
-   
+    [Parameter]
+    public bool MobileMenuOpen { get; set; }
+
+    [Parameter]
+    public EventCallback OnCloseMobileMenu { get; set; }
+
     private IReadOnlyList<INavigationItem> _navigationItems = [];
-
-    private bool SidebarToggle = false;
-    private bool SidebarToggleFixed = false;
-
+    private bool _loading = true;
+    private bool SidebarToggle = true;
 
     private void ToggleDrawer()
     {
         SidebarToggle = !SidebarToggle;
-        SidebarToggleFixed = !SidebarToggleFixed;
     }
+
+    private Task CloseMobileDrawer() => OnCloseMobileMenu.InvokeAsync();
+
     protected override async Task OnInitializedAsync()
     {
         var plugins = PluginProvider.GetPlugins();
@@ -72,24 +125,8 @@
             var itemsFromPlugin = await plugin.GetNavigationItemsAsync();
             itens.AddRange(itemsFromPlugin);
         }
-        _navigationItems = itens;
-    }
 
-    public async Task MouseIn(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
-    {
-        var isSidebar = await JS.InvokeAsync<bool>("isSidebar", args.ClientX, args.ClientY);
-        if (!SidebarToggle && isSidebar)
-        {
-            SidebarToggle = true;
-        }
-    }
-    public async Task MouseOut(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
-    {
-        var isSidebar = await JS.InvokeAsync<bool>("isSidebar", args.ClientX, args.ClientY);
-        if (SidebarToggle && !isSidebar && !SidebarToggleFixed)
-        {
-                SidebarToggle = false;
-            
-        }
+        _navigationItems = itens;
+        _loading = false;
     }
 }

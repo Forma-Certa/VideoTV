@@ -1,10 +1,24 @@
 ﻿@page "/"
 @using Blazing.Mvvm.Components
+@using FormaOS.Common.Presentation.UI.Services
+@using Microsoft.Extensions.DependencyInjection
 @attribute [ViewModelKey(nameof(IndexViewModel))]
 @inherits MvvmComponentBase<IndexViewModel>
+@inject IServiceProvider Services
 
-<div class="d-flex flex-column align-items-center mt-5">
-    <h3 class="mb-4" style="color:#FF6600;">VideoTV</h3>
-    <p>Gerencie os vídeos e grupos de exibição das TVs.</p>
-    <a class="btn btn-primary" href="gerenciamentoVideo">Abrir gerenciador de TVs</a>
-</div>
+@if (DashboardComponentType is not null)
+{
+    <DynamicComponent Type="@DashboardComponentType" />
+}
+else
+{
+    <div class="d-flex flex-column align-items-center mt-5">
+        <h3 class="mb-4" style="color:#FF6600;">VideoTV</h3>
+        <p>Gerencie os vídeos e grupos de exibição das TVs.</p>
+        <a class="btn btn-primary" href="gerenciamentoVideo">Abrir gerenciador de TVs</a>
+    </div>
+}
+
+@code {
+    private Type? DashboardComponentType => Services.GetService<HomeDashboardRegistration>()?.ComponentType;
+}
