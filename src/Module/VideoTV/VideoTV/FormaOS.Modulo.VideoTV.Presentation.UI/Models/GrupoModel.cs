@@ -9,13 +9,16 @@ public partial class GrupoModel : ObservableObject
     private VideoModel? video;
     [ObservableProperty]
     private bool isPaused;
+    [ObservableProperty]
+    private int connectedDevices;
 
     public static implicit operator GrupoModel(GrupoResponse grupoResponse)
     {
         var grupo = new GrupoModel
         {
             Nome = grupoResponse.Nome,
-            IsPaused = grupoResponse.Video is not null && (grupoResponse.IsPaused ?? false)
+            IsPaused = grupoResponse.Video is not null && (grupoResponse.IsPaused ?? false),
+            ConnectedDevices = grupoResponse.ConnectedDevices
         };
         if (grupoResponse.Video is not null)
         {

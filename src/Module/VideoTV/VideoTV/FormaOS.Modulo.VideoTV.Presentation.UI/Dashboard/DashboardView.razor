@@ -103,21 +103,19 @@
                     </svg>
                 </span>
             </div>
-            <div class="kpi-value kpi-value-green">@(ViewModel.IsLoading ? "—" : ViewModel.GruposRodando.ToString())</div>
+            <div class="kpi-value kpi-value-green">@(ViewModel.IsLoading ? "—" : ViewModel.TvsRodando.ToString())</div>
             <div class="kpi-meta">
-                @if (ViewModel.TotalGrupos == 0)
+                @if (ViewModel.TvsConectadas == 0)
                 {
-                    <span>0% rodando</span>
+                    <span>Nenhuma TV conectada</span>
                 }
-                else if (ViewModel.GruposPausados > 0)
+                else if (ViewModel.TvsPausadas > 0)
                 {
-                    var pct = (int)Math.Round(100.0 * ViewModel.GruposRodando / ViewModel.TotalGrupos);
-                    <span>@ViewModel.GruposPausados @(ViewModel.GruposPausados == 1 ? "pausado" : "pausados") · @pct% rodando</span>
+                    <span>@ViewModel.TvsConectadas @(ViewModel.TvsConectadas == 1 ? "conectada" : "conectadas") · @ViewModel.TvsPausadas @(ViewModel.TvsPausadas == 1 ? "pausada" : "pausadas")</span>
                 }
                 else
                 {
-                    var pct = (int)Math.Round(100.0 * ViewModel.GruposRodando / ViewModel.TotalGrupos);
-                    <span>@pct% dos grupos rodando agora</span>
+                    <span>@ViewModel.TvsConectadas @(ViewModel.TvsConectadas == 1 ? "TV conectada" : "TVs conectadas") no total</span>
                 }
             </div>
         </article>
@@ -288,11 +286,11 @@
                                    href="@streamUrl"
                                    target="_blank"
                                    rel="noopener noreferrer"
-                                   title="Assistir vídeo">
+                                   title="Baixar vídeo">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                         <polygon points="6 4 20 12 6 20 6 4" />
                                     </svg>
-                                    <span>Assistir</span>
+                                    <span>Baixar Vídeo</span>
                                 </a>
                             </div>
                         </article>
@@ -367,6 +365,9 @@
                                     <h4 class="group-status-name" title="@grupo.Nome">@grupo.Nome</h4>
                                     <span class="status-pill @pillClass">
                                         @statusLabel
+                                    </span>
+                                    <span class="status-pill @(grupo.ConnectedDevices > 0 ? "pill-live" : "pill-idle")">
+                                        @grupo.ConnectedDevices @(grupo.ConnectedDevices == 1 ? "TV" : "TVs")
                                     </span>
                                 </div>
 

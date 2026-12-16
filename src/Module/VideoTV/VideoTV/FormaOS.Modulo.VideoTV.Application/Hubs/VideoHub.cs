@@ -14,11 +14,16 @@ public class VideoHub : Hub<IVideoHub>
 {
     private readonly ILogger<VideoHub> _logger;
     private readonly IGrupoPlaybackStateStore _playbackStateStore;
+    private readonly IVideoConnectionTracker _connectionTracker;
 
-    public VideoHub(ILogger<VideoHub> logger, IGrupoPlaybackStateStore playbackStateStore)
+    public VideoHub(
+        ILogger<VideoHub> logger,
+        IGrupoPlaybackStateStore playbackStateStore,
+        IVideoConnectionTracker connectionTracker)
     {
         _logger = logger;
         _playbackStateStore = playbackStateStore;
+        _connectionTracker = connectionTracker;
     }
 
     public override async Task OnConnectedAsync()
@@ -26,24 +31,27 @@ public class VideoHub : Hub<IVideoHub>
         // Ao conectar, a tela de gerenciamento precisa da lista completa de grupos com seus vídeos atuais
         // para exibir os cards corretos.
 
-        string groupNameFromQuery = Context.GetHttpContext()?.Request.Query["grupo"].ToString();
+        string? groupNameFromQuery = Context.GetHttpContext()?.Request.Query["grupo"].ToString();
 
-        if (!string.IsNullOrEmpty(groupNameFromQuery))
+        if (!string.IsNullOrWhiteSpace(groupNameFromQuery))
         {
             // É um cliente de exibição (player)
             await Groups.AddToGroupAsync(Context.ConnectionId, groupNameFromQuery);
-            _logger.LogInformation("[Hub] Cliente '{ConnectionId}' adicionado ao grupo '{Grupo}'.", Context.ConnectionId, groupNameFromQuery);
+            int connectedCount = _connectionTracker.Add(Context.ConnectionId, groupNameFromQuery);
+            await Clients.All.ReceiveConnectedCountChanged(groupNameFromQuery, connectedCount);
+            _logger.LogInformation("[Hub] Cliente '{ConnectionId}' adicionado ao grupo '{Grupo}' ({Count} conectado(s)).", Context.ConnectionId, groupNameFromQuery, connectedCount);
         }
         await base.OnConnectedAsync();
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        string groupNameFromQuery = Context.GetHttpContext()?.Request.Query["group"].ToString();
-        if (!string.IsNullOrEmpty(groupNameFromQuery))
+        (string? grupo, int connectedCount) = _connectionTracker.Remove(Context.ConnectionId);
+        if (!string.IsNullOrWhiteSpace(grupo))
         {
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupNameFromQuery);
-            _logger.LogInformation("[Hub] Cliente '{ConnectionId}' removido do grupo '{Grupo}'.", Context.ConnectionId, groupNameFromQuery);
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, grupo);
+            await Clients.All.ReceiveConnectedCountChanged(grupo, connectedCount);
+            _logger.LogInformation("[Hub] Cliente '{ConnectionId}' removido do grupo '{Grupo}' ({Count} conectado(s)).", Context.ConnectionId, grupo, connectedCount);
         }
         await base.OnDisconnectedAsync(exception);
     }
@@ -51,6 +59,11 @@ public class VideoHub : Hub<IVideoHub>
     public async Task RemoveFromGroup(string groupName)
     {
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
+        (string? grupo, int connectedCount) = _connectionTracker.Remove(Context.ConnectionId);
+        if (!string.IsNullOrWhiteSpace(grupo))
+        {
+            await Clients.All.ReceiveConnectedCountChanged(grupo, connectedCount);
+        }
         await Clients.Caller.ReceiveMessage($"Você saiu do grupo: {groupName}");
         Console.WriteLine($"[Hub] Cliente {Context.ConnectionId} removido do grupo: {groupName}");
     }

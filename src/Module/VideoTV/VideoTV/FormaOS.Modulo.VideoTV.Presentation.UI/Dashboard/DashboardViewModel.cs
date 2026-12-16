@@ -34,6 +34,9 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
     public int GruposRodando => Grupos.Count(g => g.Video is not null && !g.IsPaused);
     public int GruposPausados => Grupos.Count(g => g.Video is not null && g.IsPaused);
     public int GruposAguardando => Grupos.Count(g => g.Video is null);
+    public int TvsConectadas => Grupos.Sum(g => g.ConnectedDevices);
+    public int TvsRodando => Grupos.Where(g => g.Video is not null && !g.IsPaused).Sum(g => g.ConnectedDevices);
+    public int TvsPausadas => Grupos.Where(g => g.Video is not null && g.IsPaused).Sum(g => g.ConnectedDevices);
     public int TotalVideos => Videos.Count;
     public int VideosUltimos7Dias => Videos.Count(v => NormalizeUtc(v.Data) >= DateTime.UtcNow.AddDays(-7));
     public long TotalBytes => Videos.Sum(v => v.FileSize);
@@ -73,6 +76,7 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
         _hubConnection.On<string?, VideoFileResponse>("ReceiveAtualizarGrupo", ReceiveAtualizarGrupo);
         _hubConnection.On<string, VideoFileResponse>("VideoSentToGroup", UpdateGroupLastVideo);
         _hubConnection.On<string, bool>("ReceivePauseStateChanged", ReceivePauseStateChanged);
+        _hubConnection.On<string, int>("ReceiveConnectedCountChanged", ReceiveConnectedCountChanged);
         _hubConnection.Reconnected += async _ => await LoadDataAsync();
     }
 
@@ -197,6 +201,17 @@ public partial class DashboardViewModel : ViewModelBase, IAsyncDisposable
         {
             grupo.IsPaused = grupo.Video is not null && isPaused;
             _ = _playbackState.SetPausedAsync(nomeGrupo, grupo.IsPaused);
+            LastUpdated = DateTime.Now;
+            NotifyStateChanged();
+        }
+    }
+
+    private void ReceiveConnectedCountChanged(string nomeGrupo, int connectedCount)
+    {
+        GrupoModel? grupo = Grupos.FirstOrDefault(g => g.Nome.Equals(nomeGrupo, StringComparison.OrdinalIgnoreCase));
+        if (grupo is not null)
+        {
+            grupo.ConnectedDevices = connectedCount;
             LastUpdated = DateTime.Now;
             NotifyStateChanged();
         }

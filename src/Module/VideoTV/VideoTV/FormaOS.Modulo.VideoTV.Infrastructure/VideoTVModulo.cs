@@ -36,6 +36,7 @@ public static class VideoTVModulo
 
         services.AddSingleton<IArquivoServices, ArquivoService>();
         services.AddSingleton<IGrupoPlaybackStateStore, GrupoPlaybackStateStore>();
+        services.AddSingleton<IVideoConnectionTracker, VideoConnectionTracker>();
         services.AddTransient<IVideoRepositorio, VideoRepositorio>();
         services.AddTransient<IGrupoRepositorio, GrupoRepositorio>();
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<VideoTVDbContext>());

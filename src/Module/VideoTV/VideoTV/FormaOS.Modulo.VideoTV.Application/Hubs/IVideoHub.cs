@@ -18,6 +18,7 @@ public interface IVideoHub
     Task ReceiveLastVideoPathForGroup(string group, string path);
     Task ReceivePauseVideo();
     Task ReceivePauseStateChanged(string nomeGrupo, bool isPaused);
+    Task ReceiveConnectedCountChanged(string nomeGrupo, int connectedCount);
     Task ReceiveRestartVideo();
     Task ReceiveRedirecionar();
     Task ReceiveAtualizarGrupo(string? grupoNome, VideoFileResponse video);
